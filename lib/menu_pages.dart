@@ -2,64 +2,64 @@ import 'package:flutter/material.dart';
 
 import 'app_style.dart';
 import 'login_page.dart';
+import 'AppSession.dart';
+import 'shift_register_page.dart';
+import 'staff_list_page.dart';
 
 class MenuItem {
   final IconData icon;
   final String label;
-  const MenuItem(this.icon, this.label);
+  final int badge;
+  final VoidCallback? onTap; // null = chưa làm
+  const MenuItem(this.icon, this.label, {this.badge = 0, this.onTap});
 }
 
-/// Khung chung của mọi trang menu.
 class _MenuShell extends StatelessWidget {
-  final String title;
   final Map<String, dynamic> user;
+  final String roleLabel;
   final List<MenuItem> items;
   final Widget? top;
 
   const _MenuShell({
-    required this.title,
     required this.user,
+    required this.roleLabel,
     required this.items,
     this.top,
   });
 
-  void _logout(BuildContext context) {
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (_) => const LoginPage()),
-          (route) => false,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final name = '${user['staff_name'] ?? user['id']}';
-
+    final name = '${user['tennhansu'] ?? user['manhansu']}';
     return Scaffold(
       backgroundColor: AppStyle.background,
       appBar: AppBar(
         backgroundColor: AppStyle.primary,
         foregroundColor: Colors.white,
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+        title: Text('Cafe Manager · $roleLabel'),
         actions: [
           IconButton(
-            onPressed: () => _logout(context),
-            icon: const Icon(Icons.logout),
             tooltip: 'Đăng xuất',
+            icon: const Icon(Icons.logout),
+            onPressed: () {
+              AppSession.clear();
+              Navigator.pushAndRemoveUntil(
+                context,
+                MaterialPageRoute(builder: (_) => const LoginPage()),
+                    (_) => false,
+              );
+            },
           ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(16),
         children: [
-          const Text('Xin chào,',
-              style: TextStyle(fontSize: 14, color: AppStyle.soft)),
-          Text(name,
+          Text('Xin chào, $name',
               style: const TextStyle(
-                  fontSize: 24,
+                  fontSize: 20,
                   fontWeight: FontWeight.bold,
-                  color: AppStyle.primary)),
-          const SizedBox(height: 20),
+                  color: AppStyle.ink)),
+          const SizedBox(height: 12),
           if (top != null) ...[top!, const SizedBox(height: 16)],
           GridView.count(
             shrinkWrap: true,
@@ -67,9 +67,8 @@ class _MenuShell extends StatelessWidget {
             crossAxisCount: 2,
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            children: [
-              for (final it in items) _Tile(item: it),
-            ],
+            childAspectRatio: 1.15,
+            children: [for (final it in items) _Tile(item: it)],
           ),
         ],
       ),
@@ -83,62 +82,66 @@ class _Tile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    Widget icon = Icon(item.icon, size: 36, color: AppStyle.primary);
+    if (item.badge > 0) {
+      icon = Badge.count(count: item.badge, child: icon);
+    }
+    return Material(
       color: Colors.white,
-      surfaceTintColor: Colors.transparent,
-      elevation: 2,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
-        onTap: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Chức năng "${item.label}" sẽ làm sau')),
-          );
-        },
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(item.icon, size: 36, color: AppStyle.primary),
-            const SizedBox(height: 8),
-            Text(item.label,
+        borderRadius: BorderRadius.circular(16),
+        onTap: item.onTap ??
+                () => ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                  content: Text('Chức năng "${item.label}" sẽ làm sau')),
+            ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              icon,
+              const SizedBox(height: 10),
+              Text(
+                item.label,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: AppStyle.ink)),
-          ],
+                    fontWeight: FontWeight.w600, color: AppStyle.ink),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// Nút quét mã chấm công (camera sẽ làm sau).
 class _ScanButton extends StatelessWidget {
   const _ScanButton();
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 56,
+      height: 64,
       child: FilledButton.icon(
         style: FilledButton.styleFrom(
           backgroundColor: AppStyle.primary,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppStyle.radius)),
         ),
-        onPressed: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Quét mã bằng camera sẽ làm sau')),
-          );
-        },
-        icon: const Icon(Icons.qr_code_scanner, size: 26),
+        icon: const Icon(Icons.qr_code_scanner, size: 30),
         label: const Text('Quét mã chấm công',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+        onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Quét mã chấm công sẽ làm sau')),
+        ),
       ),
     );
   }
 }
 
+/// Menu nhân viên
 class StaffMenu extends StatelessWidget {
   final Map<String, dynamic> user;
   const StaffMenu({super.key, required this.user});
@@ -146,19 +149,29 @@ class StaffMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _MenuShell(
-      title: 'Nhân viên',
       user: user,
+      roleLabel: 'Nhân viên',
       top: const _ScanButton(),
-      items: const [
-        MenuItem(Icons.calendar_month, 'Lịch làm của tôi'),
-        MenuItem(Icons.description_outlined, 'Xin nghỉ phép'),
-        MenuItem(Icons.account_balance_wallet_outlined, 'Phiếu lương'),
-        MenuItem(Icons.folder_open, 'Tài liệu nhân sự'),
+      items: [
+        const MenuItem(Icons.calendar_view_week, 'Lịch làm tuần này'),
+        MenuItem(
+          Icons.edit_calendar,
+          'Đăng ký lịch tuần sau',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const ShiftRegisterPage()),
+          ),
+        ),
+        const MenuItem(Icons.receipt_long, 'Phiếu lương tuần này'),
+        const MenuItem(Icons.menu_book, 'Tài liệu nhân sự'),
+        const MenuItem(Icons.swap_horiz, 'Nghỉ phép & Pass ca'),
+        const MenuItem(Icons.notifications_none, 'Thông báo', badge: 2),
       ],
     );
   }
 }
 
+/// Menu quản lý
 class ManagerMenu extends StatelessWidget {
   final Map<String, dynamic> user;
   const ManagerMenu({super.key, required this.user});
@@ -166,34 +179,22 @@ class ManagerMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _MenuShell(
-      title: 'Quản lý',
       user: user,
-      items: const [
-        MenuItem(Icons.people_outline, 'Nhân viên'),
-        MenuItem(Icons.calendar_month, 'Phân công ca'),
-        MenuItem(Icons.access_time, 'Chấm công'),
-        MenuItem(Icons.description_outlined, 'Duyệt nghỉ phép'),
-        MenuItem(Icons.account_balance_wallet_outlined, 'Bảng lương'),
-        MenuItem(Icons.folder_open, 'Tài liệu nhân sự'),
-      ],
-    );
-  }
-}
-
-class AdminMenu extends StatelessWidget {
-  final Map<String, dynamic> user;
-  const AdminMenu({super.key, required this.user});
-
-  @override
-  Widget build(BuildContext context) {
-    return _MenuShell(
-      title: 'Quản trị',
-      user: user,
-      items: const [
-        MenuItem(Icons.manage_accounts_outlined, 'Quản lý tài khoản'),
-        MenuItem(Icons.people_outline, 'Nhân viên'),
-        MenuItem(Icons.bar_chart, 'Báo cáo'),
-        MenuItem(Icons.folder_open, 'Tài liệu nhân sự'),
+      roleLabel: 'Quản lý',
+      items: [
+        MenuItem(
+          Icons.people,
+          'Nhân viên',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const StaffListPage()),
+          ),
+        ),
+        const MenuItem(Icons.calendar_month, 'Phân công ca'),
+        const MenuItem(Icons.fact_check, 'Chấm công'),
+        const MenuItem(Icons.event_busy, 'Duyệt nghỉ phép'),
+        const MenuItem(Icons.payments, 'Bảng lương'),
+        const MenuItem(Icons.menu_book, 'Tài liệu nhân sự'),
       ],
     );
   }

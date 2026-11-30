@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app_style.dart';
 import 'menu_pages.dart';
+import 'AppSession.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -13,7 +14,7 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
-  final _idCtl = TextEditingController();
+  final _sdtCtl = TextEditingController();
   final _pwCtl = TextEditingController();
   bool _loading = false;
   bool _obscure = true;
@@ -21,24 +22,21 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   void dispose() {
-    _idCtl.dispose();
+    _sdtCtl.dispose();
     _pwCtl.dispose();
     super.dispose();
   }
 
-  /// Chọn trang menu theo chức vụ. Trả về null nếu chức vụ không hợp lệ.
+  /// Chọn trang menu theo vai trò (cột vaitro). Trả về null nếu không hợp lệ.
   Widget? _menuFor(String role, Map<String, dynamic> user) {
-    final r = role.toLowerCase();
-    if (r.contains('admin') || r.contains('quản trị') || r.contains('quan tri')) {
-      return AdminMenu(user: user);
+    switch (role) {
+      case 'quan_ly':
+        return ManagerMenu(user: user);
+      case 'nhan_vien':
+        return StaffMenu(user: user);
+      default:
+        return null;
     }
-    if (r.contains('manager') || r.contains('quản lý') || r.contains('quan ly')) {
-      return ManagerMenu(user: user);
-    }
-    if (r.contains('staff') || r.contains('nhân viên') || r.contains('nhan vien')) {
-      return StaffMenu(user: user);
-    }
-    return null;
   }
 
   Future<void> _login() async {
@@ -51,25 +49,27 @@ class _LoginPageState extends State<LoginPage> {
     try {
       final res = await Supabase.instance.client.rpc(
         'login_staff',
-        params: {'p_id': _idCtl.text.trim(), 'p_password': _pwCtl.text},
+        params: {'p_sdt': _sdtCtl.text.trim(), 'p_password': _pwCtl.text},
       );
       if (!mounted) return;
 
       if (res == null) {
-        setState(() => _error = 'Sai mã nhân viên hoặc mật khẩu');
+        setState(() => _error = 'Sai số điện thoại hoặc mật khẩu');
         return;
       }
 
       final user = Map<String, dynamic>.from(res as Map);
-      final role = '${user['staff_role']}'.trim().toLowerCase();
+      final role = '${user['vaitro']}'.trim().toLowerCase();
       final next = _menuFor(role, user);
 
       if (next == null) {
         setState(() => _error =
-        'Tài khoản chưa có chức vụ hợp lệ (staff_role: ${user['staff_role']})');
+        'Tài khoản chưa có vai trò hợp lệ (vaitro: ${user['vaitro']})');
         return;
       }
 
+      AppSession.sdt = _sdtCtl.text.trim();
+      AppSession.password = _pwCtl.text;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => next),
@@ -84,11 +84,11 @@ class _LoginPageState extends State<LoginPage> {
   // ===== XÓA hàm này và đoạn "Xem thử" bên dưới trước khi nộp bài =====
   void _demo(String role) {
     final user = <String, dynamic>{
-      'id': 0,
-      'staff_name': 'Tài khoản thử',
-      'staff_role': role,
+      'manhansu': 0,
+      'tennhansu': 'Tài khoản thử',
+      'vaitro': role,
     };
-    final next = _menuFor(role.toLowerCase(), user);
+    final next = _menuFor(role, user);
     if (next != null) {
       Navigator.pushReplacement(
         context,
@@ -172,13 +172,13 @@ class _LoginPageState extends State<LoginPage> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           TextFormField(
-                            controller: _idCtl,
+                            controller: _sdtCtl,
                             textInputAction: TextInputAction.next,
-                            keyboardType: TextInputType.number,
+                            keyboardType: TextInputType.phone,
                             decoration:
-                            _field('Mã nhân viên', Icons.badge_outlined),
+                            _field('Số điện thoại', Icons.phone_outlined),
                             validator: (v) => (v == null || v.trim().isEmpty)
-                                ? 'Nhập mã nhân viên'
+                                ? 'Nhập số điện thoại'
                                 : null,
                           ),
                           const SizedBox(height: 16),
@@ -243,11 +243,14 @@ class _LoginPageState extends State<LoginPage> {
                             alignment: WrapAlignment.center,
                             spacing: 8,
                             children: [
-                              for (final r in ['Admin', 'Manager', 'Staff'])
-                                OutlinedButton(
-                                  onPressed: () => _demo(r),
-                                  child: Text('Xem thử $r'),
-                                ),
+                              OutlinedButton(
+                                onPressed: () => _demo('quan_ly'),
+                                child: const Text('Xem thử Quản lý'),
+                              ),
+                              OutlinedButton(
+                                onPressed: () => _demo('nhan_vien'),
+                                child: const Text('Xem thử Nhân viên'),
+                              ),
                             ],
                           ),
                         ],

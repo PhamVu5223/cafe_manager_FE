@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
+// import 'admin_accounts_page.dart';
 import 'app_style.dart';
 import 'login_page.dart';
+import 'payslip_page.dart';
+import 'schedule_page.dart';
 import 'AppSession.dart';
 import 'shift_register_page.dart';
 import 'staff_list_page.dart';
@@ -153,7 +156,14 @@ class StaffMenu extends StatelessWidget {
       roleLabel: 'Nhân viên',
       top: const _ScanButton(),
       items: [
-        const MenuItem(Icons.calendar_view_week, 'Lịch làm tuần này'),
+        MenuItem(
+          Icons.calendar_view_week,
+          'Lịch làm việc',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const SchedulePage()),
+          ),
+        ),
         MenuItem(
           Icons.edit_calendar,
           'Đăng ký lịch tuần sau',
@@ -162,7 +172,14 @@ class StaffMenu extends StatelessWidget {
             MaterialPageRoute(builder: (_) => const ShiftRegisterPage()),
           ),
         ),
-        const MenuItem(Icons.receipt_long, 'Phiếu lương tuần này'),
+        MenuItem(
+          Icons.receipt_long,
+          'Phiếu lương',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const PayslipPage()),
+          ),
+        ),
         const MenuItem(Icons.menu_book, 'Tài liệu nhân sự'),
         const MenuItem(Icons.swap_horiz, 'Nghỉ phép & Pass ca'),
         const MenuItem(Icons.notifications_none, 'Thông báo', badge: 2),
@@ -199,3 +216,37 @@ class ManagerMenu extends StatelessWidget {
     );
   }
 }
+//
+// /// Menu admin
+// class AdminMenu extends StatelessWidget {
+//   final Map<String, dynamic> user;
+//   const AdminMenu({super.key, required this.user});
+//
+//   @override
+//   Widget build(BuildContext context) {
+//     return _MenuShell(
+//       user: user,
+//       roleLabel: 'Admin',
+//       items: [
+//         MenuItem(
+//           Icons.manage_accounts,
+//           'Quản lý tài khoản',
+//           onTap: () => Navigator.push(
+//             context,
+//             MaterialPageRoute(builder: (_) => const AdminAccountsPage()),
+//           ),
+//         ),
+//         MenuItem(
+//           Icons.people,
+//           'Danh sách nhân sự',
+//           onTap: () => Navigator.push(
+//             context,
+//             MaterialPageRoute(builder: (_) => const StaffListPage()),
+//           ),
+//         ),
+//         const MenuItem(Icons.menu_book, 'Tài liệu nhân sự'),
+//         const MenuItem(Icons.settings, 'Cài đặt hệ thống'),
+//       ],
+//     );
+//   }
+// }

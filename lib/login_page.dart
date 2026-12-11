@@ -23,6 +23,12 @@ class _LoginPageState extends State<LoginPage> {
   bool _obscure = true;
   String? _error;
 
+  /// Số lần nhập sai liên tiếp với cùng một số điện thoại.
+  /// Sai đủ [_maxFails] lần mới hiện hộp thoại gợi ý cấp lại mật khẩu.
+  static const _maxFails = 4;
+  int _fails = 0;
+  String _failPhone = '';
+
   @override
   void dispose() {
     _sdtCtl.dispose();
@@ -59,15 +65,30 @@ class _LoginPageState extends State<LoginPage> {
       if (!mounted) return;
 
       if (res == null) {
-        setState(() => _error = 'Sai số điện thoại hoặc mật khẩu');
-        // Đăng nhập sai: hỏi người dùng có quên mật khẩu không
-        showWrongPasswordDialog(context, phone: _sdtCtl.text.trim());
+        final phone = _sdtCtl.text.trim();
+        // Đổi sang số điện thoại khác thì đếm lại từ đầu
+        if (phone != _failPhone) {
+          _failPhone = phone;
+          _fails = 0;
+        }
+        _fails++;
+        if (_fails >= _maxFails) {
+          // Sai đủ 4 lần: hỏi người dùng có quên mật khẩu không
+          _fails = 0;
+          setState(() => _error = 'Sai số điện thoại hoặc mật khẩu');
+          showWrongPasswordDialog(context, phone: phone);
+        } else {
+          setState(() => _error =
+          'Sai số điện thoại hoặc mật khẩu (lần $_fails/$_maxFails)');
+        }
         return;
       }
 
       final user = Map<String, dynamic>.from(res as Map);
       final role = '${user['vaitro']}'.trim().toLowerCase();
-      final next = _menuFor(role, user);
+      // Tài khoản đã bị vô hiệu hóa (xóa mềm): chỉ vào được màn hình xem phiếu lương
+      final disabled = user['trangthai'] == 'vo_hieu';
+      final next = disabled ? DisabledMenu(user: user) : _menuFor(role, user);
 
       if (next == null) {
         setState(() => _error =
@@ -75,11 +96,12 @@ class _LoginPageState extends State<LoginPage> {
         return;
       }
 
+      _fails = 0;
       AppSession.sdt = _sdtCtl.text.trim();
       AppSession.password = _pwCtl.text;
 
       // Mật khẩu tạm do admin cấp: bắt buộc đổi trước khi vào app
-      final mustChange = user['phaidoimk'] == true;
+      final mustChange = user['phaidoimk'] == true && !disabled;
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -91,6 +113,22 @@ class _LoginPageState extends State<LoginPage> {
       if (mounted) setState(() => _error = 'Lỗi kết nối: $e');
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  // ===== XÓA hàm này và đoạn "Xem thử" bên dưới trước khi nộp bài =====
+  void _demo(String role) {
+    final user = <String, dynamic>{
+      'manhansu': 0,
+      'tennhansu': 'Tài khoản thử',
+      'vaitro': role,
+    };
+    final next = _menuFor(role, user);
+    if (next != null) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => next),
+      );
     }
   }
 
@@ -243,6 +281,22 @@ class _LoginPageState extends State<LoginPage> {
                                 ),
                               ),
                             ),
+                          ),
+                          // ===== XÓA đoạn "Xem thử" này trước khi nộp bài =====
+                          const SizedBox(height: 12),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 8,
+                            children: [
+                              OutlinedButton(
+                                onPressed: () => _demo('quan_ly'),
+                                child: const Text('Xem thử Quản lý'),
+                              ),
+                              OutlinedButton(
+                                onPressed: () => _demo('nhan_vien'),
+                                child: const Text('Xem thử Nhân viên'),
+                              ),
+                            ],
                           ),
                         ],
                       ),

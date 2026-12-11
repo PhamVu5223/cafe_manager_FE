@@ -7,11 +7,14 @@ import 'leave_shift_widgets.dart';
 
 /// Quản lý: duyệt nghỉ phép và xem các yêu cầu pass ca của nhân viên.
 class ManagerLeavePage extends StatelessWidget {
-  const ManagerLeavePage({super.key});
+  /// initialTab: 0 = Duyệt nghỉ phép, 1 = Pass ca (dùng khi mở từ thông báo).
+  const ManagerLeavePage({super.key, this.initialTab = 0});
+  final int initialTab;
 
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
+      initialIndex: initialTab,
       length: 2,
       child: Scaffold(
         backgroundColor: AppStyle.background,

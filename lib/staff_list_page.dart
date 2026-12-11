@@ -74,7 +74,7 @@ class _StaffListPageState extends State<StaffListPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Yêu cầu sẽ gửi đến admin. Tài khoản chỉ bị xóa khi admin đồng ý.',
+                'Yêu cầu sẽ gửi đến admin. Khi admin đồng ý, tài khoản bị vô hiệu hóa (chỉ còn xem được phiếu lương, dữ liệu được giữ).',
                 style: TextStyle(fontSize: 13, color: AppStyle.soft),
               ),
               const SizedBox(height: 12),
@@ -179,7 +179,11 @@ class _StaffListPageState extends State<StaffListPage> {
               row('Ngày vào làm', ngayVN('${n['ngayvaolam']}')),
               if (n['ngaybonhiem'] != null)
                 row('Ngày bổ nhiệm', ngayVN('${n['ngaybonhiem']}')),
-              if (widget.canRequestDelete && n['vaitro'] == 'nhan_vien') ...[
+              if (n['trangthai'] == 'vo_hieu')
+                row('Trạng thái', 'Đã vô hiệu hóa'),
+              if (widget.canRequestDelete &&
+                  n['vaitro'] == 'nhan_vien' &&
+                  n['trangthai'] != 'vo_hieu') ...[
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
@@ -329,8 +333,12 @@ class _StaffListPageState extends State<StaffListPage> {
                                   fontSize: 16,
                                   color: AppStyle.ink)),
                           const SizedBox(height: 2),
-                          Text('${n['sdt']}',
-                              style: const TextStyle(color: AppStyle.soft)),
+                          Text(
+                              '${n['sdt']}${n['trangthai'] == 'vo_hieu' ? ' · Vô hiệu' : ''}',
+                              style: TextStyle(
+                                  color: n['trangthai'] == 'vo_hieu'
+                                      ? AppStyle.danger
+                                      : AppStyle.soft)),
                         ],
                       ),
                     ),

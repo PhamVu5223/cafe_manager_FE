@@ -9,11 +9,14 @@ import 'leave_shift_widgets.dart';
 /// - Nghỉ phép: từ 3 ngày liên tiếp, không nằm trong tuần sau. Quản lý duyệt.
 /// - Pass ca: chỉ ca ĐÃ CHỐT của tuần sau. Người nhận đồng ý thì lịch tự chuyển sang họ.
 class LeaveShiftPage extends StatelessWidget {
-  const LeaveShiftPage({super.key});
+  /// initialTab: 0 = Nghỉ phép, 1 = Pass ca (dùng khi mở từ thông báo).
+  const LeaveShiftPage({super.key, this.initialTab = 0});
+  final int initialTab;
 
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
+      initialIndex: initialTab,
       length: 2,
       child: Scaffold(
         backgroundColor: AppStyle.background,

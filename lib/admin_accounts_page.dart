@@ -5,7 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app_style.dart';
 import 'AppSession.dart';
 
-/// Admin: quản lý tài khoản (thêm, đổi vai trò, xóa).
+/// Admin: quản lý tài khoản (thêm, đổi vai trò, vô hiệu hóa / kích hoạt lại).
 /// Admin không tự ý đặt lại mật khẩu; chỉ cấp khi có yêu cầu (trang Yêu cầu mật khẩu).
 class AdminAccountsPage extends StatefulWidget {
   const AdminAccountsPage({super.key});
@@ -190,15 +190,20 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
     phone.dispose();
   }
 
-  Future<void> _delete(Map<String, dynamic> n) async {
+  /// "Xóa" tài khoản = VÔ HIỆU HÓA (xóa mềm): không xóa dữ liệu nào.
+  /// Người bị vô hiệu vẫn đăng nhập được nhưng chỉ xem được phiếu lương;
+  /// các ca sắp tới bị hủy, không còn đăng ký lịch được. Có thể kích hoạt lại.
+  Future<void> _disable(Map<String, dynamic> n) async {
     final yes = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Xóa tài khoản?'),
+        title: const Text('Vô hiệu hóa tài khoản?'),
         content: Text(
-          'Xóa tài khoản ${n['tennhansu']} (${n['sdt']})?\n\n'
-              'Các ca đã đăng ký của người này cũng bị xóa. Không hoàn tác được. '
-              'Tài khoản đã có dữ liệu chấm công hoặc lương sẽ không xóa được.',
+          'Vô hiệu hóa tài khoản ${n['tennhansu']} (${n['sdt']})?\n\n'
+              '• Chỉ còn xem được phiếu lương, không dùng được chức năng khác.\n'
+              '• Các ca từ hôm nay trở đi (chưa chấm công) bị hủy, không đăng ký lịch tuần sau được nữa.\n'
+              '• Dữ liệu chấm công, lương được giữ nguyên.\n'
+              '• Có thể kích hoạt lại bất cứ lúc nào.',
         ),
         actions: [
           TextButton(
@@ -207,16 +212,25 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppStyle.danger),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Xóa'),
+            child: const Text('Vô hiệu hóa'),
           ),
         ],
       ),
     );
     if (yes != true) return;
     await _call(
-      'ad_xoa_nhansu',
+      'ad_vohieu_nhansu',
       {'p_manhansu': n['manhansu']},
-      'Đã xóa tài khoản ${n['tennhansu']}',
+      'Đã vô hiệu hóa tài khoản ${n['tennhansu']}',
+    );
+  }
+
+  /// Kích hoạt lại tài khoản đã bị vô hiệu hóa (trở về trạng thái hoạt động).
+  Future<void> _activate(Map<String, dynamic> n) async {
+    await _call(
+      'ad_kichhoat_nhansu',
+      {'p_manhansu': n['manhansu']},
+      'Đã kích hoạt lại tài khoản ${n['tennhansu']}',
     );
   }
 
@@ -281,6 +295,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
           final n = _all[i];
           final name = '${n['tennhansu']}'.trim();
           final role = n['vaitro'] as String?;
+          final off = n['trangthai'] == 'vo_hieu'; // tài khoản đã bị vô hiệu hóa
           return Container(
             padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
             decoration: BoxDecoration(
@@ -291,7 +306,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
               children: [
                 CircleAvatar(
                   radius: 22,
-                  backgroundColor: AppStyle.primary,
+                  backgroundColor: off ? AppStyle.soft : AppStyle.primary,
                   child: Text(
                     name.isEmpty ? '?' : name[0].toUpperCase(),
                     style: const TextStyle(
@@ -309,8 +324,10 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
                               fontSize: 16,
                               color: AppStyle.ink)),
                       const SizedBox(height: 2),
-                      Text('${n['sdt']} · ${_roleName(role)}',
-                          style: const TextStyle(color: AppStyle.soft)),
+                      Text(
+                          '${n['sdt']} · ${_roleName(role)}${off ? ' · Vô hiệu' : ''}',
+                          style: TextStyle(
+                              color: off ? AppStyle.danger : AppStyle.soft)),
                     ],
                   ),
                 ),
@@ -318,16 +335,20 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
                   icon: const Icon(Icons.more_vert, color: AppStyle.soft),
                   onSelected: (v) {
                     if (v == 'role') _changeRole(n);
-                    if (v == 'delete') _delete(n);
+                    if (v == 'disable') _disable(n);
+                    if (v == 'activate') _activate(n);
                   },
                   itemBuilder: (_) => [
                     const PopupMenuItem(
                         value: 'role', child: Text('Đổi vai trò')),
-                    // Không xóa admin (kể cả chính mình)
-                    if (role != 'admin')
+                    // Không vô hiệu hóa admin (kể cả chính mình)
+                    if (role != 'admin' && off)
                       const PopupMenuItem(
-                          value: 'delete',
-                          child: Text('Xóa tài khoản',
+                          value: 'activate', child: Text('Kích hoạt lại')),
+                    if (role != 'admin' && !off)
+                      const PopupMenuItem(
+                          value: 'disable',
+                          child: Text('Vô hiệu hóa',
                               style: TextStyle(color: AppStyle.danger))),
                   ],
                 ),

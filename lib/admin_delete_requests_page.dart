@@ -60,7 +60,7 @@ class _AdminDeleteRequestsPageState extends State<AdminDeleteRequestsPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(agree
-            ? (conTk ? 'Xóa tài khoản ${y['ten']}?' : 'Đóng yêu cầu?')
+            ? (conTk ? 'Vô hiệu hóa ${y['ten']}?' : 'Đóng yêu cầu?')
             : 'Từ chối yêu cầu?'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -69,9 +69,10 @@ class _AdminDeleteRequestsPageState extends State<AdminDeleteRequestsPage> {
             Text(
               agree
                   ? (conTk
-                  ? 'Tài khoản ${y['ten']} (${y['sdt']}) và các ca đã đăng ký '
-                  'của họ sẽ bị xóa. Không hoàn tác được.'
-                  : 'Tài khoản này đã bị xóa từ trước, chỉ đóng yêu cầu.')
+                  ? 'Tài khoản ${y['ten']} (${y['sdt']}) sẽ bị VÔ HIỆU HÓA: chỉ còn xem được '
+                  'phiếu lương, các ca sắp tới bị hủy. Dữ liệu được giữ nguyên, '
+                  'có thể kích hoạt lại ở trang Quản lý tài khoản.'
+                  : 'Tài khoản này không còn, chỉ đóng yêu cầu.')
                   : 'Tài khoản ${y['ten']} được giữ nguyên, quản lý đã gửi sẽ nhận thông báo.',
               style: const TextStyle(fontSize: 13),
             ),
@@ -98,7 +99,7 @@ class _AdminDeleteRequestsPageState extends State<AdminDeleteRequestsPage> {
             style: FilledButton.styleFrom(
                 backgroundColor: agree ? AppStyle.danger : AppStyle.primary),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(agree ? (conTk ? 'Xóa tài khoản' : 'Đóng') : 'Từ chối'),
+            child: Text(agree ? (conTk ? 'Vô hiệu hóa' : 'Đóng') : 'Từ chối'),
           ),
         ],
       ),
@@ -120,7 +121,7 @@ class _AdminDeleteRequestsPageState extends State<AdminDeleteRequestsPage> {
       });
       if (!mounted) return;
       showMsg(context,
-          agree ? 'Đã xử lý: xóa tài khoản ${y['ten']}.' : 'Đã từ chối yêu cầu.');
+          agree ? 'Đã vô hiệu hóa tài khoản ${y['ten']}.' : 'Đã từ chối yêu cầu.');
       await _load();
     } catch (e) {
       if (mounted) showMsg(context, errText(e));
@@ -183,7 +184,7 @@ class _AdminDeleteRequestsPageState extends State<AdminDeleteRequestsPage> {
   Widget _statusChip(String? s) {
     switch (s) {
       case 'da_xoa':
-        return const StatusChip('Đã xóa', kGreen);
+        return const StatusChip('Đã vô hiệu hóa', kGreen);
       case 'tu_choi':
         return const StatusChip('Đã từ chối', AppStyle.soft);
       default:
@@ -194,7 +195,6 @@ class _AdminDeleteRequestsPageState extends State<AdminDeleteRequestsPage> {
   Widget _card(Map<String, dynamic> y) {
     final waiting = y['trangthai'] == 'cho_xu_ly';
     final conTk = y['con_tai_khoan'] == true;
-    final coDuLieu = y['co_du_lieu'] == true;
     final note = '${y['ghichu_xuly'] ?? ''}'.trim();
     return CardBox(
       child: Column(
@@ -223,19 +223,10 @@ class _AdminDeleteRequestsPageState extends State<AdminDeleteRequestsPage> {
           if (!waiting && note.isNotEmpty)
             Text('Ghi chú: $note',
                 style: const TextStyle(fontSize: 12, color: AppStyle.soft)),
-          if (waiting && conTk && coDuLieu)
-            const Padding(
-              padding: EdgeInsets.only(top: 6),
-              child: Text(
-                'Tài khoản này đã có dữ liệu chấm công hoặc lương nên không xóa được. '
-                    'Bạn chỉ có thể từ chối yêu cầu.',
-                style: TextStyle(fontSize: 12, color: AppStyle.danger),
-              ),
-            ),
           if (waiting && !conTk)
             const Padding(
               padding: EdgeInsets.only(top: 6),
-              child: Text('Tài khoản này đã bị xóa từ trước.',
+              child: Text('Tài khoản này không còn.',
                   style: TextStyle(fontSize: 12, color: AppStyle.soft)),
             ),
           if (waiting)
@@ -254,10 +245,8 @@ class _AdminDeleteRequestsPageState extends State<AdminDeleteRequestsPage> {
                     child: FilledButton(
                       style: FilledButton.styleFrom(
                           backgroundColor: AppStyle.danger),
-                      onPressed: (_busy || (conTk && coDuLieu))
-                          ? null
-                          : () => _handle(y, true),
-                      child: Text(conTk ? 'Xóa tài khoản' : 'Đóng yêu cầu'),
+                      onPressed: _busy ? null : () => _handle(y, true),
+                      child: Text(conTk ? 'Vô hiệu hóa' : 'Đóng yêu cầu'),
                     ),
                   ),
                 ],

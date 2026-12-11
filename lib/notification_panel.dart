@@ -8,7 +8,10 @@ import 'admin_delete_requests_page.dart';
 import 'admin_password_requests_page.dart';
 import 'app_style.dart';
 import 'AppSession.dart';
+import 'leave_shift_page.dart';
 import 'manager_leave_page.dart';
+import 'shift_assign_page.dart';
+import 'shift_register_page.dart';
 
 /// Mở hộp thông báo nhỏ ngay dưới chuông (góc trên bên phải).
 /// Bấm ra ngoài hộp để đóng.
@@ -68,14 +71,38 @@ class _NotificationPanelState extends State<_NotificationPanel> {
   }
 
   /// Thông báo nào có trang xử lý riêng thì bấm vào sẽ mở thẳng trang đó.
-  Widget? _targetPage(String? loai) {
-    switch (loai) {
+  Widget? _targetPage(Map<String, dynamic> n) {
+    switch (n['loai'] as String?) {
       case 'yeu_cau_mat_khau':
         return const AdminPasswordRequestsPage();
       case 'yeu_cau_xoa':
         return const AdminDeleteRequestsPage();
       case 'xin_nghi_phep':
         return const ManagerLeavePage();
+    // nhân viên lưu lịch / gửi yêu cầu sửa lịch -> quản lý vào thẳng trang phân công ca
+      case 'dang_ky_lich':
+      case 'yeu_cau_sua_lich':
+        return const ShiftAssignPage();
+    // đến hạn chốt lịch (tự động, tối thứ Năm) -> quản lý vào thẳng trang chốt
+      case 'nhac_chot_lich':
+        return const ShiftAssignPage();
+    // nhắc đăng ký lịch (thứ Hai / thứ Tư) và lịch đã chốt / được xếp ca -> trang lịch của nhân viên
+      case 'nhac_dang_ky_lich':
+      case 'chot_lich':
+      case 'phan_cong_ca':
+        return const ShiftRegisterPage();
+    // có người nhờ pass ca -> nhân viên vào thẳng tab Pass ca để nhận / từ chối
+      case 'pass_ca':
+        return const LeaveShiftPage(initialTab: 1);
+    // kết quả pass ca. Riêng thông báo "Đổi ca đã hoàn tất" gửi cho QUẢN LÝ
+    // (xem 12_nghiphep_passca.sql) nên mở trang quản lý; còn lại là của nhân viên.
+      case 'pass_ca_ketqua':
+        return n['tieude'] == 'Đổi ca đã hoàn tất'
+            ? const ManagerLeavePage(initialTab: 1)
+            : const LeaveShiftPage(initialTab: 1);
+    // kết quả đơn nghỉ phép -> tab Nghỉ phép của nhân viên
+      case 'duyet_nghi_phep':
+        return const LeaveShiftPage();
     }
     return null;
   }
@@ -290,7 +317,7 @@ class _NotificationPanelState extends State<_NotificationPanel> {
     final open = _openId == n['mathongbao'];
     final body = '${n['noidung'] ?? ''}'.trim();
     final from = n['nguoigui'];
-    final target = _targetPage(n['loai'] as String?);
+    final target = _targetPage(n);
 
     return InkWell(
       onTap: () {

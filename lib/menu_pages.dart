@@ -13,6 +13,7 @@ import 'profile_page.dart';
 import 'schedule_page.dart';
 import 'send_notification_page.dart';
 import 'AppSession.dart';
+import 'shift_assign_page.dart';
 import 'shift_register_page.dart';
 import 'staff_list_page.dart';
 
@@ -32,12 +33,14 @@ class _MenuShell extends StatelessWidget {
   final String roleLabel;
   final List<MenuItem> items;
   final Widget? top;
+  final bool showBell; // false với tài khoản vô hiệu (không dùng được thông báo)
 
   const _MenuShell({
     required this.user,
     required this.roleLabel,
     required this.items,
     this.top,
+    this.showBell = true,
   });
 
   @override
@@ -49,7 +52,7 @@ class _MenuShell extends StatelessWidget {
         foregroundColor: Colors.white,
         title: Text('Cafe Manager · $roleLabel'),
         actions: [
-          const NotificationBell(),
+          if (showBell) const NotificationBell(),
           IconButton(
             tooltip: 'Đăng xuất',
             icon: const Icon(Icons.logout),
@@ -185,6 +188,45 @@ MenuItem _sendNoticeItem(BuildContext context) {
   );
 }
 
+/// Menu của tài khoản đã bị VÔ HIỆU HÓA (xóa mềm): chỉ có "Phiếu lương".
+/// Mọi chức năng khác đã bị chặn ở máy chủ nên ở đây cũng không hiển thị.
+class DisabledMenu extends StatelessWidget {
+  final Map<String, dynamic> user;
+  const DisabledMenu({super.key, required this.user});
+
+  @override
+  Widget build(BuildContext context) {
+    return _MenuShell(
+      user: user,
+      roleLabel: 'Tài khoản vô hiệu',
+      showBell: false,
+      top: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF3E0),
+          borderRadius: BorderRadius.circular(AppStyle.radius),
+          border: Border.all(color: const Color(0xFFFFB74D)),
+        ),
+        child: const Text(
+          'Tài khoản của bạn đã bị vô hiệu hóa. Bạn chỉ còn xem được phiếu lương. '
+              'Liên hệ quản lý nếu cần hỗ trợ.',
+          style: TextStyle(fontSize: 13, color: AppStyle.ink),
+        ),
+      ),
+      items: [
+        MenuItem(
+          Icons.receipt_long,
+          'Phiếu lương',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const PayslipPage()),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Menu nhân viên
 class StaffMenu extends StatelessWidget {
   final Map<String, dynamic> user;
@@ -256,7 +298,14 @@ class ManagerMenu extends StatelessWidget {
                 builder: (_) => const StaffListPage(canRequestDelete: true)),
           ),
         ),
-        const MenuItem(Icons.calendar_month, 'Phân công ca'),
+        MenuItem(
+          Icons.calendar_month,
+          'Phân công ca',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const ShiftAssignPage()),
+          ),
+        ),
         const MenuItem(Icons.fact_check, 'Chấm công'),
         MenuItem(
           Icons.event_busy,

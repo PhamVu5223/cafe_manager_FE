@@ -1,9 +1,12 @@
+// lib/login_page.dart
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app_style.dart';
-import 'menu_pages.dart';
 import 'AppSession.dart';
+import 'change_password_page.dart';
+import 'forgot_password_page.dart';
+import 'menu_pages.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -27,9 +30,11 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  /// Chọn trang menu theo vai trò (cột vaitro). Trả về null nếu không hợp lệ.
+  /// Chọn trang menu theo vai trò (cột vaitro): admin, quan_ly, nhan_vien.
   Widget? _menuFor(String role, Map<String, dynamic> user) {
     switch (role) {
+      case 'admin':
+        return AdminMenu(user: user);
       case 'quan_ly':
         return ManagerMenu(user: user);
       case 'nhan_vien':
@@ -55,6 +60,8 @@ class _LoginPageState extends State<LoginPage> {
 
       if (res == null) {
         setState(() => _error = 'Sai số điện thoại hoặc mật khẩu');
+        // Đăng nhập sai: hỏi người dùng có quên mật khẩu không
+        showWrongPasswordDialog(context, phone: _sdtCtl.text.trim());
         return;
       }
 
@@ -70,30 +77,20 @@ class _LoginPageState extends State<LoginPage> {
 
       AppSession.sdt = _sdtCtl.text.trim();
       AppSession.password = _pwCtl.text;
+
+      // Mật khẩu tạm do admin cấp: bắt buộc đổi trước khi vào app
+      final mustChange = user['phaidoimk'] == true;
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => next),
+        MaterialPageRoute(
+          builder: (_) =>
+          mustChange ? ChangePasswordPage(forced: true, next: next) : next,
+        ),
       );
     } catch (e) {
       if (mounted) setState(() => _error = 'Lỗi kết nối: $e');
     } finally {
       if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  // ===== XÓA hàm này và đoạn "Xem thử" bên dưới trước khi nộp bài =====
-  void _demo(String role) {
-    final user = <String, dynamic>{
-      'manhansu': 0,
-      'tennhansu': 'Tài khoản thử',
-      'vaitro': role,
-    };
-    final next = _menuFor(role, user);
-    if (next != null) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => next),
-      );
     }
   }
 
@@ -201,13 +198,23 @@ class _LoginPageState extends State<LoginPage> {
                                 ? 'Nhập mật khẩu'
                                 : null,
                           ),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: () => showForgotPasswordDialog(
+                                context,
+                                initialPhone: _sdtCtl.text.trim(),
+                              ),
+                              child: const Text('Quên mật khẩu?'),
+                            ),
+                          ),
                           if (_error != null) ...[
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 4),
                             Text(_error!,
                                 style:
                                 const TextStyle(color: AppStyle.danger)),
                           ],
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 16),
                           SizedBox(
                             height: 52,
                             child: FilledButton(
@@ -236,22 +243,6 @@ class _LoginPageState extends State<LoginPage> {
                                 ),
                               ),
                             ),
-                          ),
-                          // ===== XÓA đoạn "Xem thử" này trước khi nộp bài =====
-                          const SizedBox(height: 12),
-                          Wrap(
-                            alignment: WrapAlignment.center,
-                            spacing: 8,
-                            children: [
-                              OutlinedButton(
-                                onPressed: () => _demo('quan_ly'),
-                                child: const Text('Xem thử Quản lý'),
-                              ),
-                              OutlinedButton(
-                                onPressed: () => _demo('nhan_vien'),
-                                child: const Text('Xem thử Nhân viên'),
-                              ),
-                            ],
                           ),
                         ],
                       ),

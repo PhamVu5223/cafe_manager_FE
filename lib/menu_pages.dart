@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
 
-// import 'admin_accounts_page.dart';
+import 'admin_accounts_page.dart';
+import 'admin_password_requests_page.dart';
 import 'app_style.dart';
 import 'login_page.dart';
+import 'notification_bell.dart';
 import 'payslip_page.dart';
+import 'profile_page.dart';
 import 'schedule_page.dart';
+import 'send_notification_page.dart';
 import 'AppSession.dart';
 import 'shift_register_page.dart';
 import 'staff_list_page.dart';
+
+/// Tăng giá trị này để menu vẽ lại lời chào (sau khi sửa tên ở Thông tin cá nhân).
+final _profileRev = ValueNotifier<int>(0);
 
 class MenuItem {
   final IconData icon;
@@ -32,7 +39,6 @@ class _MenuShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = '${user['tennhansu'] ?? user['manhansu']}';
     return Scaffold(
       backgroundColor: AppStyle.background,
       appBar: AppBar(
@@ -40,6 +46,7 @@ class _MenuShell extends StatelessWidget {
         foregroundColor: Colors.white,
         title: Text('Cafe Manager · $roleLabel'),
         actions: [
+          const NotificationBell(),
           IconButton(
             tooltip: 'Đăng xuất',
             icon: const Icon(Icons.logout),
@@ -57,11 +64,15 @@ class _MenuShell extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('Xin chào, $name',
-              style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: AppStyle.ink)),
+          ValueListenableBuilder<int>(
+            valueListenable: _profileRev,
+            builder: (_, __, ___) => Text(
+                'Xin chào, ${user['tennhansu'] ?? user['manhansu']}',
+                style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: AppStyle.ink)),
+          ),
           const SizedBox(height: 12),
           if (top != null) ...[top!, const SizedBox(height: 16)],
           GridView.count(
@@ -144,6 +155,33 @@ class _ScanButton extends StatelessWidget {
   }
 }
 
+/// Ô "Thông tin cá nhân" dùng chung cho mọi vai trò.
+MenuItem _profileItem(BuildContext context, Map<String, dynamic> user) {
+  return MenuItem(
+    Icons.person,
+    'Thông tin cá nhân',
+    onTap: () async {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => ProfilePage(user: user)),
+      );
+      _profileRev.value++;
+    },
+  );
+}
+
+/// Ô "Gửi thông báo" cho quản lý và admin.
+MenuItem _sendNoticeItem(BuildContext context) {
+  return MenuItem(
+    Icons.campaign,
+    'Gửi thông báo',
+    onTap: () => Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const SendNotificationPage()),
+    ),
+  );
+}
+
 /// Menu nhân viên
 class StaffMenu extends StatelessWidget {
   final Map<String, dynamic> user;
@@ -182,7 +220,7 @@ class StaffMenu extends StatelessWidget {
         ),
         const MenuItem(Icons.menu_book, 'Tài liệu nhân sự'),
         const MenuItem(Icons.swap_horiz, 'Nghỉ phép & Pass ca'),
-        const MenuItem(Icons.notifications_none, 'Thông báo', badge: 2),
+        _profileItem(context, user),
       ],
     );
   }
@@ -211,42 +249,98 @@ class ManagerMenu extends StatelessWidget {
         const MenuItem(Icons.fact_check, 'Chấm công'),
         const MenuItem(Icons.event_busy, 'Duyệt nghỉ phép'),
         const MenuItem(Icons.payments, 'Bảng lương'),
+        _sendNoticeItem(context),
         const MenuItem(Icons.menu_book, 'Tài liệu nhân sự'),
+        _profileItem(context, user),
       ],
     );
   }
 }
-//
-// /// Menu admin
-// class AdminMenu extends StatelessWidget {
-//   final Map<String, dynamic> user;
-//   const AdminMenu({super.key, required this.user});
-//
-//   @override
-//   Widget build(BuildContext context) {
-//     return _MenuShell(
-//       user: user,
-//       roleLabel: 'Admin',
-//       items: [
-//         MenuItem(
-//           Icons.manage_accounts,
-//           'Quản lý tài khoản',
-//           onTap: () => Navigator.push(
-//             context,
-//             MaterialPageRoute(builder: (_) => const AdminAccountsPage()),
-//           ),
-//         ),
-//         MenuItem(
-//           Icons.people,
-//           'Danh sách nhân sự',
-//           onTap: () => Navigator.push(
-//             context,
-//             MaterialPageRoute(builder: (_) => const StaffListPage()),
-//           ),
-//         ),
-//         const MenuItem(Icons.menu_book, 'Tài liệu nhân sự'),
-//         const MenuItem(Icons.settings, 'Cài đặt hệ thống'),
-//       ],
-//     );
-//   }
-// }
+
+/// Menu admin
+class AdminMenu extends StatelessWidget {
+  final Map<String, dynamic> user;
+  const AdminMenu({super.key, required this.user});
+
+  @override
+  Widget build(BuildContext context) {
+    return _MenuShell(
+      user: user,
+      roleLabel: 'Admin',
+      top: _AdminInfoCard(user: user),
+      items: [
+        MenuItem(
+          Icons.manage_accounts,
+          'Quản lý tài khoản',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const AdminAccountsPage()),
+          ),
+        ),
+        MenuItem(
+          Icons.people,
+          'Danh sách nhân sự',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const StaffListPage()),
+          ),
+        ),
+        MenuItem(
+          Icons.key,
+          'Yêu cầu mật khẩu',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+                builder: (_) => const AdminPasswordRequestsPage()),
+          ),
+        ),
+        const MenuItem(Icons.menu_book, 'Tài liệu nhân sự'),
+        _sendNoticeItem(context),
+        const MenuItem(Icons.settings, 'Cài đặt hệ thống'),
+        _profileItem(context, user),
+      ],
+    );
+  }
+}
+
+class _AdminInfoCard extends StatelessWidget {
+  final Map<String, dynamic> user;
+  const _AdminInfoCard({required this.user});
+
+  @override
+  Widget build(BuildContext context) {
+    final sdt = '${user['sdt'] ?? ''}';
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppStyle.primary,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          const CircleAvatar(
+            radius: 26,
+            backgroundColor: Colors.white,
+            child: Icon(Icons.admin_panel_settings,
+                size: 30, color: AppStyle.primary),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Quản trị viên',
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white)),
+                if (sdt.isNotEmpty)
+                  Text(sdt, style: const TextStyle(color: Colors.white70)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -46,8 +46,16 @@ class _StaffListPageState extends State<StaffListPage> {
     }
   }
 
-  String _roleName(String? r) => r == 'quan_ly' ? 'Quản lý' : 'Nhân viên';
-
+  String _roleName(String? r) {
+    switch (r) {
+      case 'admin':
+        return 'Admin';
+      case 'quan_ly':
+        return 'Quản lý';
+      default:
+        return 'Nhân viên';
+    }
+  }
   void _showDetail(Map<String, dynamic> n) {
     Widget row(String k, String v) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),

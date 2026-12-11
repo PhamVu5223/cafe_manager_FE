@@ -1,3 +1,4 @@
+// lib/staff_list_page.dart
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -6,7 +7,10 @@ import 'AppSession.dart';
 
 /// Quản lý: xem danh sách nhân viên.
 class StaffListPage extends StatefulWidget {
-  const StaffListPage({super.key});
+  /// true khi quản lý mở trang: hiện nút "Gửi yêu cầu xóa" ở chi tiết nhân viên.
+  final bool canRequestDelete;
+
+  const StaffListPage({super.key, this.canRequestDelete = false});
 
   @override
   State<StaffListPage> createState() => _StaffListPageState();
@@ -56,6 +60,76 @@ class _StaffListPageState extends State<StaffListPage> {
         return 'Nhân viên';
     }
   }
+
+  Future<void> _requestDelete(Map<String, dynamic> n) async {
+    final ctl = TextEditingController();
+    String? err;
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: Text('Yêu cầu xóa ${n['tennhansu']}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Yêu cầu sẽ gửi đến admin. Tài khoản chỉ bị xóa khi admin đồng ý.',
+                style: TextStyle(fontSize: 13, color: AppStyle.soft),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: ctl,
+                autofocus: true,
+                minLines: 2,
+                maxLines: 4,
+                maxLength: 300,
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  hintText: 'Lý do xóa',
+                  errorText: err,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: AppStyle.danger),
+              onPressed: () {
+                if (ctl.text.trim().length < 5) {
+                  setD(() => err = 'Lý do tối thiểu 5 ký tự');
+                  return;
+                }
+                Navigator.pop(ctx, ctl.text.trim());
+              },
+              child: const Text('Gửi admin'),
+            ),
+          ],
+        ),
+      ),
+    );
+    ctl.dispose();
+    if (reason == null || !mounted) return;
+    try {
+      await Supabase.instance.client.rpc('ql_gui_yeucau_xoa', params: {
+        'p_sdt': AppSession.sdt,
+        'p_password': AppSession.password,
+        'p_manhansu': n['manhansu'],
+        'p_lydo': reason,
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Đã gửi yêu cầu xóa cho admin')));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(errText(e))));
+      }
+    }
+  }
+
   void _showDetail(Map<String, dynamic> n) {
     Widget row(String k, String v) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -81,7 +155,7 @@ class _StaffListPageState extends State<StaffListPage> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (_) => SafeArea(
+      builder: (sheetCtx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
           child: Column(
@@ -98,11 +172,30 @@ class _StaffListPageState extends State<StaffListPage> {
               row('Vai trò', _roleName(n['vaitro'] as String?)),
               row('Giới tính', '${n['gioitinh'] ?? '-'}'),
               row('Số điện thoại', '${n['sdt']}'),
-              row('Lương theo giờ', '${vnd(n['luongtheogio'] as num)} đ'),
-              row('Phụ cấp', '${vnd(n['phucap'] as num)} đ'),
+              if (n['vaitro'] != 'admin') ...[
+                row('Lương theo giờ', '${vnd(n['luongtheogio'] as num)} đ'),
+                row('Phụ cấp', '${vnd(n['phucap'] as num)} đ'),
+              ],
               row('Ngày vào làm', ngayVN('${n['ngayvaolam']}')),
               if (n['ngaybonhiem'] != null)
                 row('Ngày bổ nhiệm', ngayVN('${n['ngaybonhiem']}')),
+              if (widget.canRequestDelete && n['vaitro'] == 'nhan_vien') ...[
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                        foregroundColor: AppStyle.danger,
+                        side: const BorderSide(color: AppStyle.danger)),
+                    onPressed: () {
+                      Navigator.pop(sheetCtx);
+                      _requestDelete(n);
+                    },
+                    icon: const Icon(Icons.person_remove_outlined),
+                    label: const Text('Gửi yêu cầu xóa'),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -204,7 +297,7 @@ class _StaffListPageState extends State<StaffListPage> {
         separatorBuilder: (_, __) => const SizedBox(height: 10),
         itemBuilder: (_, i) {
           final n = list[i];
-          final isManager = n['vaitro'] == 'quan_ly';
+          final isManager = n['vaitro'] == 'quan_ly' || n['vaitro'] == 'admin';
           final name = '${n['tennhansu']}'.trim();
           return Material(
             color: Colors.white,

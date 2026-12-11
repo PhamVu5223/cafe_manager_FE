@@ -27,6 +27,10 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
   bool _loading = false;
   String? _error;
 
+  /// Đang bắt buộc đổi (mật khẩu tạm/mặc định): lấy luôn mật khẩu vừa đăng nhập,
+  /// không bắt nhập lại. Đổi tự nguyện thì dùng ô "Mật khẩu hiện tại".
+  String get _current => widget.forced ? AppSession.password : _curCtl.text;
+
   @override
   void dispose() {
     _curCtl.dispose();
@@ -44,7 +48,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
     try {
       await Supabase.instance.client.rpc('tk_doi_matkhau', params: {
         'p_sdt': AppSession.sdt,
-        'p_password': _curCtl.text,
+        'p_password': _current,
         'p_matkhau_moi': _newCtl.text,
       });
       // Các hàm khác dùng mật khẩu trong phiên, phải cập nhật theo mật khẩu mới
@@ -149,8 +153,8 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                           SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'Bạn đang dùng mật khẩu tạm do admin cấp. '
-                                  'Hãy đặt mật khẩu mới của riêng bạn để tiếp tục.',
+                              'Bạn đang dùng mật khẩu mặc định do admin cấp. '
+                                  'Chỉ cần nhập mật khẩu mới và xác nhận lại để tiếp tục.',
                               style: TextStyle(
                                   fontSize: 13, color: AppStyle.ink),
                             ),
@@ -169,32 +173,31 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          TextFormField(
-                            controller: _curCtl,
-                            obscureText: _obscure,
-                            textInputAction: TextInputAction.next,
-                            decoration: _field(
-                                widget.forced
-                                    ? 'Mật khẩu tạm'
-                                    : 'Mật khẩu hiện tại',
-                                toggle: true),
-                            validator: (v) => (v == null || v.isEmpty)
-                                ? 'Nhập mật khẩu hiện tại'
-                                : null,
-                          ),
-                          const SizedBox(height: 16),
+                          if (!widget.forced) ...[
+                            TextFormField(
+                              controller: _curCtl,
+                              obscureText: _obscure,
+                              textInputAction: TextInputAction.next,
+                              decoration:
+                              _field('Mật khẩu hiện tại', toggle: true),
+                              validator: (v) => (v == null || v.isEmpty)
+                                  ? 'Nhập mật khẩu hiện tại'
+                                  : null,
+                            ),
+                            const SizedBox(height: 16),
+                          ],
                           TextFormField(
                             controller: _newCtl,
                             obscureText: _obscure,
                             textInputAction: TextInputAction.next,
-                            decoration:
-                            _field('Mật khẩu mới (từ 6 ký tự)'),
+                            decoration: _field('Mật khẩu mới (từ 6 ký tự)',
+                                toggle: widget.forced),
                             validator: (v) {
                               if (v == null || v.length < 6) {
                                 return 'Mật khẩu mới phải từ 6 ký tự';
                               }
                               if (v.length > 72) return 'Tối đa 72 ký tự';
-                              if (v == _curCtl.text) {
+                              if (v == _current) {
                                 return 'Mật khẩu mới phải khác mật khẩu cũ';
                               }
                               return null;

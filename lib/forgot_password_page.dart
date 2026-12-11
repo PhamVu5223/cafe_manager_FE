@@ -146,9 +146,9 @@ class _ForgotDialogState extends State<_ForgotDialog> {
                     border: OutlineInputBorder(),
                   ),
                   validator: (v) =>
-                  RegExp(r'^[0-9]{10}$').hasMatch((v ?? '').trim())
+                  RegExp(r'^[0-9]{10,11}$').hasMatch((v ?? '').trim())
                       ? null
-                      : 'Số điện thoại gồm 10 chữ số',
+                      : 'Số điện thoại gồm 10 hoặc 11 chữ số',
                 ),
                 const SizedBox(height: 12),
                 TextFormField(

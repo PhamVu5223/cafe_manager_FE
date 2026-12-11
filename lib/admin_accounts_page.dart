@@ -5,7 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app_style.dart';
 import 'AppSession.dart';
 
-/// Admin: quản lý tài khoản (thêm, đổi vai trò).
+/// Admin: quản lý tài khoản (thêm, đổi vai trò, xóa).
 /// Admin không tự ý đặt lại mật khẩu; chỉ cấp khi có yêu cầu (trang Yêu cầu mật khẩu).
 class AdminAccountsPage extends StatefulWidget {
   const AdminAccountsPage({super.key});
@@ -20,6 +20,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
   String? _error;
 
   static const _roles = ['admin', 'quan_ly', 'nhan_vien'];
+  static const _defaultPw = '123456';
 
   @override
   void initState() {
@@ -117,74 +118,61 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
   Future<void> _addAccount() async {
     final name = TextEditingController();
     final phone = TextEditingController();
-    final pass = TextEditingController();
-    final wage = TextEditingController(text: '0');
-    String gender = 'Nam';
-    String role = 'nhan_vien';
+    final formKey = GlobalKey<FormState>();
 
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => AlertDialog(
-          title: const Text('Thêm tài khoản'),
-          content: SingleChildScrollView(
+      builder: (ctx) => AlertDialog(
+        title: const Text('Thêm tài khoản'),
+        content: SingleChildScrollView(
+          child: Form(
+            key: formKey,
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextField(
+                TextFormField(
                   controller: name,
-                  decoration: const InputDecoration(labelText: 'Họ tên'),
+                  autofocus: true,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(labelText: 'Tên nhân sự'),
+                  validator: (v) => (v ?? '').trim().length < 2
+                      ? 'Nhập tên nhân sự'
+                      : null,
                 ),
-                TextField(
+                TextFormField(
                   controller: phone,
                   keyboardType: TextInputType.phone,
                   decoration: const InputDecoration(
-                      labelText: 'Số điện thoại (10 số)'),
+                      labelText: 'Số điện thoại (10 hoặc 11 số)'),
+                  validator: (v) =>
+                  RegExp(r'^[0-9]{10,11}$').hasMatch((v ?? '').trim())
+                      ? null
+                      : 'Số điện thoại gồm 10 hoặc 11 chữ số',
                 ),
-                TextField(
-                  controller: pass,
-                  decoration: const InputDecoration(
-                      labelText: 'Mật khẩu (từ 6 ký tự)'),
-                ),
-                TextField(
-                  controller: wage,
-                  keyboardType: TextInputType.number,
-                  decoration:
-                  const InputDecoration(labelText: 'Lương theo giờ (đ)'),
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  value: gender,
-                  decoration: const InputDecoration(labelText: 'Giới tính'),
-                  items: const [
-                    DropdownMenuItem(value: 'Nam', child: Text('Nam')),
-                    DropdownMenuItem(value: 'Nữ', child: Text('Nữ')),
-                  ],
-                  onChanged: (v) => setS(() => gender = v ?? 'Nam'),
-                ),
-                DropdownButtonFormField<String>(
-                  value: role,
-                  decoration: const InputDecoration(labelText: 'Vai trò'),
-                  items: [
-                    for (final r in _roles)
-                      DropdownMenuItem(value: r, child: Text(_roleName(r))),
-                  ],
-                  onChanged: (v) => setS(() => role = v ?? 'nhan_vien'),
+                const SizedBox(height: 12),
+                const Text(
+                  'Tài khoản mới là Nhân viên, mật khẩu mặc định $_defaultPw. '
+                      'Người đó phải đổi mật khẩu khi đăng nhập lần đầu.',
+                  style: TextStyle(fontSize: 12, color: AppStyle.soft),
                 ),
               ],
             ),
           ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Hủy')),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: AppStyle.primary),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Thêm'),
-            ),
-          ],
         ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Hủy')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppStyle.primary),
+            onPressed: () {
+              if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
+            },
+            child: const Text('Thêm'),
+          ),
+        ],
       ),
     );
 
@@ -193,19 +181,43 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
         'ad_them_nhansu',
         {
           'p_ten': name.text.trim(),
-          'p_gioitinh': gender,
           'p_sdt_moi': phone.text.trim(),
-          'p_matkhau': pass.text,
-          'p_vaitro': role,
-          'p_luongtheogio': num.tryParse(wage.text.trim()) ?? 0,
         },
-        'Đã thêm tài khoản',
+        'Đã thêm tài khoản (mật khẩu mặc định $_defaultPw)',
       );
     }
     name.dispose();
     phone.dispose();
-    pass.dispose();
-    wage.dispose();
+  }
+
+  Future<void> _delete(Map<String, dynamic> n) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Xóa tài khoản?'),
+        content: Text(
+          'Xóa tài khoản ${n['tennhansu']} (${n['sdt']})?\n\n'
+              'Các ca đã đăng ký của người này cũng bị xóa. Không hoàn tác được. '
+              'Tài khoản đã có dữ liệu chấm công hoặc lương sẽ không xóa được.',
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Hủy')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppStyle.danger),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Xóa'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    await _call(
+      'ad_xoa_nhansu',
+      {'p_manhansu': n['manhansu']},
+      'Đã xóa tài khoản ${n['tennhansu']}',
+    );
   }
 
   @override
@@ -306,9 +318,17 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
                   icon: const Icon(Icons.more_vert, color: AppStyle.soft),
                   onSelected: (v) {
                     if (v == 'role') _changeRole(n);
+                    if (v == 'delete') _delete(n);
                   },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'role', child: Text('Đổi vai trò')),
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(
+                        value: 'role', child: Text('Đổi vai trò')),
+                    // Không xóa admin (kể cả chính mình)
+                    if (role != 'admin')
+                      const PopupMenuItem(
+                          value: 'delete',
+                          child: Text('Xóa tài khoản',
+                              style: TextStyle(color: AppStyle.danger))),
                   ],
                 ),
               ],

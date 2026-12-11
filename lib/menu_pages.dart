@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
 import 'admin_accounts_page.dart';
+import 'admin_delete_requests_page.dart';
 import 'admin_password_requests_page.dart';
 import 'app_style.dart';
-// import 'leave_shift_page.dart';
+import 'leave_shift_page.dart';
 import 'login_page.dart';
-// import 'manager_leave_page.dart';
+import 'manager_leave_page.dart';
 import 'notification_bell.dart';
 import 'payslip_page.dart';
 import 'profile_page.dart';
@@ -220,16 +221,16 @@ class StaffMenu extends StatelessWidget {
             MaterialPageRoute(builder: (_) => const PayslipPage()),
           ),
         ),
-      //   const MenuItem(Icons.menu_book, 'Tài liệu nhân sự'),
-      //   MenuItem(
-      //     Icons.swap_horiz,
-      //     'Nghỉ phép & Pass ca',
-      //     onTap: () => Navigator.push(
-      //       context,
-      //       MaterialPageRoute(builder: (_) => const LeaveShiftPage()),
-      //     ),
-      //   ),
-      //   _profileItem(context, user),
+        const MenuItem(Icons.menu_book, 'Tài liệu nhân sự'),
+        MenuItem(
+          Icons.swap_horiz,
+          'Nghỉ phép & Pass ca',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const LeaveShiftPage()),
+          ),
+        ),
+        _profileItem(context, user),
       ],
     );
   }
@@ -251,19 +252,20 @@ class ManagerMenu extends StatelessWidget {
           'Nhân viên',
           onTap: () => Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => const StaffListPage()),
+            MaterialPageRoute(
+                builder: (_) => const StaffListPage(canRequestDelete: true)),
           ),
         ),
         const MenuItem(Icons.calendar_month, 'Phân công ca'),
-        // const MenuItem(Icons.fact_check, 'Chấm công'),
-        // MenuItem(
-        //   Icons.event_busy,
-        //   'Nghỉ phép & Pass ca',
-        //   onTap: () => Navigator.push(
-        //     context,
-        //     MaterialPageRoute(builder: (_) => const ManagerLeavePage()),
-        //   ),
-        // ),
+        const MenuItem(Icons.fact_check, 'Chấm công'),
+        MenuItem(
+          Icons.event_busy,
+          'Nghỉ phép & Pass ca',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const ManagerLeavePage()),
+          ),
+        ),
         const MenuItem(Icons.payments, 'Bảng lương'),
         _sendNoticeItem(context),
         const MenuItem(Icons.menu_book, 'Tài liệu nhân sự'),
@@ -308,6 +310,15 @@ class AdminMenu extends StatelessWidget {
             context,
             MaterialPageRoute(
                 builder: (_) => const AdminPasswordRequestsPage()),
+          ),
+        ),
+        MenuItem(
+          Icons.person_remove,
+          'Yêu cầu xóa tài khoản',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+                builder: (_) => const AdminDeleteRequestsPage()),
           ),
         ),
         const MenuItem(Icons.menu_book, 'Tài liệu nhân sự'),

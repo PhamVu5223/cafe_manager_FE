@@ -1,15 +1,13 @@
 // lib/admin_password_requests_page.dart
-import 'dart:math';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app_style.dart';
 import 'AppSession.dart';
 
 /// Admin: xử lý yêu cầu cấp lại mật khẩu (quên mật khẩu).
-/// Đây là cách duy nhất admin đặt mật khẩu cho người khác: chỉ khi họ gửi yêu cầu.
+/// Đây là cách duy nhất admin đặt lại mật khẩu cho người khác: chỉ khi họ gửi yêu cầu,
+/// và luôn về mật khẩu mặc định 123456.
 class AdminPasswordRequestsPage extends StatefulWidget {
   const AdminPasswordRequestsPage({super.key});
 
@@ -40,13 +38,15 @@ class _AdminPasswordRequestsPageState extends State<AdminPasswordRequestsPage> {
     return '${_two(d.day)}/${_two(d.month)} ${_two(d.hour)}:${_two(d.minute)}';
   }
 
-  String _roleName(String? r) => r == 'quan_ly' ? 'Quản lý' : 'Nhân viên';
-
-  /// 8 ký tự, bỏ các ký tự dễ nhầm (0/O, 1/l/I)
-  String _randomPw() {
-    const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    final r = Random.secure();
-    return List.generate(8, (_) => chars[r.nextInt(chars.length)]).join();
+  String _roleName(String? r) {
+    switch (r) {
+      case 'admin':
+        return 'Admin';
+      case 'quan_ly':
+        return 'Quản lý';
+      default:
+        return 'Nhân viên';
+    }
   }
 
   Future<void> _load() async {
@@ -71,15 +71,13 @@ class _AdminPasswordRequestsPageState extends State<AdminPasswordRequestsPage> {
     }
   }
 
-  Future<bool> _process(
-      Map<String, dynamic> y, {required bool reject, String? pw}) async {
+  Future<bool> _process(Map<String, dynamic> y, {required bool reject}) async {
     try {
       await Supabase.instance.client.rpc('ad_xuly_yeucau_matkhau', params: {
         'p_sdt': AppSession.sdt,
         'p_password': AppSession.password,
         'p_mayeucau': y['mayeucau'],
         'p_tuchoi': reject,
-        'p_matkhau_tam': pw,
       });
       await _load();
       return true;
@@ -92,93 +90,48 @@ class _AdminPasswordRequestsPageState extends State<AdminPasswordRequestsPage> {
     }
   }
 
+  static const _defaultPw = '123456';
+
   Future<void> _issue(Map<String, dynamic> y) async {
-    final ctl = TextEditingController(text: _randomPw());
-    final pw = await showDialog<String>(
+    final yes = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Cấp mật khẩu tạm cho ${y['ten']}'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Nhân sự sẽ phải đổi mật khẩu này ngay lần đăng nhập đầu tiên.',
-              style: TextStyle(fontSize: 13, color: AppStyle.soft),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: ctl,
-              decoration: const InputDecoration(
-                labelText: 'Mật khẩu tạm (từ 6 ký tự)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
+        title: Text('Cấp lại mật khẩu cho ${y['ten']}?'),
+        content: const Text(
+          'Mật khẩu sẽ được đặt lại về mặc định $_defaultPw. '
+              'Người dùng phải đổi mật khẩu ngay ở lần đăng nhập kế tiếp.',
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Hủy')),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppStyle.primary),
-            onPressed: () => Navigator.pop(ctx, ctl.text.trim()),
-            child: const Text('Cấp mật khẩu'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Cấp lại'),
           ),
         ],
       ),
     );
-    if (pw == null) return;
-    final ok = await _process(y, reject: false, pw: pw);
-    if (ok && mounted) _showIssued(y, pw);
+    if (yes != true) return;
+    final ok = await _process(y, reject: false);
+    if (ok && mounted) _showIssued(y);
   }
 
-  void _showIssued(Map<String, dynamic> y, String pw) {
+  void _showIssued(Map<String, dynamic> y) {
     showDialog<void>(
       context: context,
-      barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        title: const Text('Đã cấp mật khẩu tạm'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Gửi mật khẩu này cho ${y['ten']} (${y['sdt']}):'),
-            const SizedBox(height: 10),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppStyle.background,
-                borderRadius: BorderRadius.circular(AppStyle.radius),
-              ),
-              child: SelectableText(pw,
-                  style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.5,
-                      color: AppStyle.ink)),
-            ),
-            const SizedBox(height: 10),
-            const Text(
-              'Mật khẩu chỉ hiện một lần này. Người nhận sẽ phải đổi khi đăng nhập.',
-              style: TextStyle(fontSize: 12, color: AppStyle.soft),
-            ),
-          ],
+        title: const Text('Đã cấp lại mật khẩu'),
+        content: Text(
+          'Báo cho ${y['ten']} (${y['sdt']}) đăng nhập bằng mật khẩu '
+              '$_defaultPw. Họ sẽ được yêu cầu đổi mật khẩu ngay.',
         ),
         actions: [
-          TextButton.icon(
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: pw));
-              ScaffoldMessenger.of(context)
-                  .showSnackBar(const SnackBar(content: Text('Đã sao chép')));
-            },
-            icon: const Icon(Icons.copy, size: 18),
-            label: const Text('Sao chép'),
-          ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppStyle.primary),
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Đã gửi, đóng'),
+            child: const Text('Đóng'),
           ),
         ],
       ),
@@ -360,7 +313,7 @@ class _AdminPasswordRequestsPageState extends State<AdminPasswordRequestsPage> {
                         backgroundColor: AppStyle.primary),
                     onPressed: () => _issue(y),
                     icon: const Icon(Icons.key, size: 18),
-                    label: const Text('Cấp mật khẩu tạm'),
+                    label: const Text('Cấp lại mật khẩu 123456'),
                   ),
                 ),
                 const SizedBox(width: 8),

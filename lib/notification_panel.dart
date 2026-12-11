@@ -4,8 +4,11 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'admin_delete_requests_page.dart';
+import 'admin_password_requests_page.dart';
 import 'app_style.dart';
 import 'AppSession.dart';
+import 'manager_leave_page.dart';
 
 /// Mở hộp thông báo nhỏ ngay dưới chuông (góc trên bên phải).
 /// Bấm ra ngoài hộp để đóng.
@@ -62,6 +65,19 @@ class _NotificationPanelState extends State<_NotificationPanel> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  /// Thông báo nào có trang xử lý riêng thì bấm vào sẽ mở thẳng trang đó.
+  Widget? _targetPage(String? loai) {
+    switch (loai) {
+      case 'yeu_cau_mat_khau':
+        return const AdminPasswordRequestsPage();
+      case 'yeu_cau_xoa':
+        return const AdminDeleteRequestsPage();
+      case 'xin_nghi_phep':
+        return const ManagerLeavePage();
+    }
+    return null;
   }
 
   String _two(int n) => n.toString().padLeft(2, '0');
@@ -274,11 +290,19 @@ class _NotificationPanelState extends State<_NotificationPanel> {
     final open = _openId == n['mathongbao'];
     final body = '${n['noidung'] ?? ''}'.trim();
     final from = n['nguoigui'];
+    final target = _targetPage(n['loai'] as String?);
 
     return InkWell(
       onTap: () {
-        setState(() => _openId = open ? null : n['mathongbao']);
         _markRead(n);
+        if (target != null) {
+          // đóng hộp thông báo rồi mở thẳng trang xử lý
+          final nav = Navigator.of(context);
+          nav.pop();
+          nav.push(MaterialPageRoute(builder: (_) => target));
+        } else {
+          setState(() => _openId = open ? null : n['mathongbao']);
+        }
       },
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -300,13 +324,24 @@ class _NotificationPanelState extends State<_NotificationPanel> {
                       color: AppStyle.ink,
                     ),
                   ),
-                  if (open) ...[
+                  if (open || target != null) ...[
                     const SizedBox(height: 6),
                     Text(
                       body.isEmpty ? '(Không có nội dung)' : body,
+                      maxLines: open ? null : 3,
+                      overflow:
+                      open ? TextOverflow.visible : TextOverflow.ellipsis,
                       style: const TextStyle(
                           fontSize: 13, color: AppStyle.ink, height: 1.35),
                     ),
+                  ],
+                  if (target != null) ...[
+                    const SizedBox(height: 6),
+                    const Text('Bấm để mở trang xử lý →',
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppStyle.primary)),
                   ],
                   const SizedBox(height: 4),
                   Text(

@@ -8,6 +8,7 @@ import 'leave_shift_page.dart';
 import 'login_page.dart';
 import 'manager_leave_page.dart';
 import 'notification_bell.dart';
+import 'payroll_page.dart';
 import 'payslip_page.dart';
 import 'profile_page.dart';
 import 'schedule_page.dart';
@@ -263,7 +264,6 @@ class StaffMenu extends StatelessWidget {
             MaterialPageRoute(builder: (_) => const PayslipPage()),
           ),
         ),
-        const MenuItem(Icons.menu_book, 'Tài liệu nhân sự'),
         MenuItem(
           Icons.swap_horiz,
           'Nghỉ phép & Pass ca',
@@ -315,9 +315,15 @@ class ManagerMenu extends StatelessWidget {
             MaterialPageRoute(builder: (_) => const ManagerLeavePage()),
           ),
         ),
-        const MenuItem(Icons.payments, 'Bảng lương'),
+        MenuItem(
+          Icons.payments,
+          'Bảng lương',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const PayrollPage()),
+          ),
+        ),
         _sendNoticeItem(context),
-        const MenuItem(Icons.menu_book, 'Tài liệu nhân sự'),
         _profileItem(context, user),
       ],
     );
@@ -370,7 +376,14 @@ class AdminMenu extends StatelessWidget {
                 builder: (_) => const AdminDeleteRequestsPage()),
           ),
         ),
-        const MenuItem(Icons.menu_book, 'Tài liệu nhân sự'),
+        MenuItem(
+          Icons.payments,
+          'Bảng lương',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const PayrollPage()),
+          ),
+        ),
         _sendNoticeItem(context),
         const MenuItem(Icons.settings, 'Cài đặt hệ thống'),
         _profileItem(context, user),

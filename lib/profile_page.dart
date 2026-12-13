@@ -1,4 +1,11 @@
 // lib/profile_page.dart
+//
+// THÔNG TIN CÁ NHÂN (mọi vai trò): xem, sửa họ tên / giới tính, đổi mật khẩu
+// và ĐĂNG KÝ / ĐỔI EMAIL. Email dùng để tự đặt lại mật khẩu khi quên (không cần admin):
+// nhập email -> hệ thống gửi mã 6 số về email đó -> nhập mã để xác nhận (hàm tk_gui_ma_email,
+// tk_xacnhan_email trong 19_email_mat_khau.sql).
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -80,9 +87,24 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  /// Mở hộp thoại đăng ký / đổi email. Thành công thì cập nhật email vào phiên đăng nhập.
+  Future<void> _emailFlow() async {
+    final r = await showDialog<Map<String, dynamic>>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _EmailDialog(current: _u['email'] as String?),
+    );
+    if (r == null || !mounted) return;
+    _u.addAll(r);
+    setState(() {});
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Đã xác nhận email')));
+  }
+
   @override
   Widget build(BuildContext context) {
     final name = '${_u['tennhansu'] ?? ''}'.trim();
+    final email = '${_u['email'] ?? ''}'.trim();
     final role = _u['vaitro'] as String?;
     final isAdmin = role == 'admin';
     final rate = (_u['luongtheogio'] as num?) ?? 0;
@@ -185,6 +207,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     _row('Họ tên', name.isEmpty ? '-' : name),
                     _row('Giới tính', '${_u['gioitinh'] ?? '-'}'),
                     _row('Số điện thoại', '${_u['sdt'] ?? '-'}'),
+                    _row('Email', email.isEmpty ? 'Chưa đăng ký' : email),
                     _row('Ngày vào làm', _date(_u['ngayvaolam'])),
                     if (_u['ngaybonhiem'] != null)
                       _row('Ngày bổ nhiệm', _date(_u['ngaybonhiem'])),
@@ -235,6 +258,26 @@ class _ProfilePageState extends State<ProfilePage> {
                         MaterialPageRoute(
                             builder: (_) => const ChangePasswordPage()),
                       ),
+                    ),
+                    // Email để tự đặt lại mật khẩu khi quên
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                          email.isEmpty
+                              ? Icons.mark_email_unread_outlined
+                              : Icons.mark_email_read_outlined,
+                          color: email.isEmpty ? AppStyle.danger : AppStyle.primary),
+                      title: Text(email.isEmpty ? 'Thêm email' : 'Đổi email',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w600, color: AppStyle.ink)),
+                      subtitle: Text(
+                          email.isEmpty
+                              ? 'Chưa có email: nếu quên mật khẩu bạn phải nhờ admin. '
+                              'Thêm email để tự đặt lại.'
+                              : 'Quên mật khẩu sẽ nhận mã xác nhận qua email này.',
+                          style: const TextStyle(fontSize: 12)),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: _emailFlow,
                     ),
                   ],
                 ),
@@ -323,6 +366,199 @@ class _EditDialogState extends State<_EditDialog> {
             });
           },
           child: const Text('Lưu'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Hộp thoại đăng ký / đổi email gồm 2 bước:
+///   1) nhập email -> server gửi mã 6 số về email đó;
+///   2) nhập mã -> server lưu email. Trả về thông tin tài khoản mới (có email) khi thành công.
+class _EmailDialog extends StatefulWidget {
+  final String? current;
+  const _EmailDialog({required this.current});
+
+  @override
+  State<_EmailDialog> createState() => _EmailDialogState();
+}
+
+class _EmailDialogState extends State<_EmailDialog> {
+  final _emailCtl = TextEditingController();
+  final _codeCtl = TextEditingController();
+  bool _codeStep = false; // false = đang nhập email, true = đang nhập mã
+  bool _loading = false;
+  String? _error;
+  String _emailChe = '';
+  int _cooldown = 0; // đếm ngược cho nút "Gửi lại mã"
+  Timer? _timer;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _emailCtl.dispose();
+    _codeCtl.dispose();
+    super.dispose();
+  }
+
+  void _startCooldown() {
+    _timer?.cancel();
+    setState(() => _cooldown = 60);
+    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return t.cancel();
+      setState(() => _cooldown--);
+      if (_cooldown <= 0) t.cancel();
+    });
+  }
+
+  String _clean(Object e) =>
+      e is PostgrestException ? e.message : 'Lỗi kết nối: $e';
+
+  /// Gửi mã về email vừa nhập.
+  Future<void> _sendCode() async {
+    final email = _emailCtl.text.trim();
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      setState(() => _error = 'Email không hợp lệ');
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final r = Map<String, dynamic>.from(await Supabase.instance.client
+          .rpc('tk_gui_ma_email', params: {
+        'p_sdt': AppSession.sdt,
+        'p_password': AppSession.password,
+        'p_email': email,
+      }) as Map);
+      if (!mounted) return;
+      _emailChe = '${r['email_che']}';
+      setState(() => _codeStep = true);
+      _startCooldown();
+    } catch (e) {
+      if (mounted) setState(() => _error = _clean(e));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// Nhập mã để xác nhận và lưu email.
+  Future<void> _verify() async {
+    final code = _codeCtl.text.trim();
+    if (!RegExp(r'^[0-9]{6}$').hasMatch(code)) {
+      setState(() => _error = 'Mã gồm 6 chữ số');
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final r = Map<String, dynamic>.from(await Supabase.instance.client
+          .rpc('tk_xacnhan_email', params: {
+        'p_sdt': AppSession.sdt,
+        'p_password': AppSession.password,
+        'p_ma': code,
+      }) as Map);
+      if (!mounted) return;
+      if (r['ok'] == true) {
+        Navigator.pop(context, Map<String, dynamic>.from(r['user'] as Map));
+      } else {
+        setState(() => _error = '${r['ly_do']}');
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = _clean(e));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(_codeStep
+          ? 'Nhập mã xác nhận'
+          : (widget.current == null ? 'Thêm email' : 'Đổi email')),
+      content: SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (!_codeStep) ...[
+                const Text(
+                  'Hệ thống sẽ gửi mã 6 số về email này để xác nhận bạn là chủ email. '
+                      'Mỗi email chỉ dùng cho một tài khoản.',
+                  style: TextStyle(fontSize: 13, color: AppStyle.soft),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _emailCtl,
+                  autofocus: true,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    labelText: 'Email',
+                    prefixIcon: Icon(Icons.email_outlined),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ] else ...[
+                Text(
+                  'Mã 6 số đã gửi đến $_emailChe (hiệu lực 10 phút). '
+                      'Nếu không thấy, hãy kiểm tra thư mục Spam.',
+                  style: const TextStyle(fontSize: 13, color: AppStyle.soft),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _codeCtl,
+                  autofocus: true,
+                  keyboardType: TextInputType.number,
+                  maxLength: 6,
+                  decoration: const InputDecoration(
+                    labelText: 'Mã xác nhận',
+                    prefixIcon: Icon(Icons.pin_outlined),
+                    border: OutlineInputBorder(),
+                    counterText: '',
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: (_loading || _cooldown > 0) ? null : _sendCode,
+                    child: Text(_cooldown > 0
+                        ? 'Gửi lại mã sau ${_cooldown}s'
+                        : 'Gửi lại mã'),
+                  ),
+                ),
+              ],
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(_error!,
+                      style: const TextStyle(color: AppStyle.danger)),
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _loading ? null : () => Navigator.pop(context),
+          child: const Text('Hủy'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppStyle.primary),
+          onPressed: _loading ? null : (_codeStep ? _verify : _sendCode),
+          child: _loading
+              ? const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(
+                strokeWidth: 2, color: Colors.white),
+          )
+              : Text(_codeStep ? 'Xác nhận' : 'Gửi mã'),
         ),
       ],
     );

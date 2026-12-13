@@ -304,6 +304,16 @@ class _AdminPasswordRequestsPageState extends State<AdminPasswordRequestsPage> {
                   fontStyle: FontStyle.italic,
                   color: AppStyle.soft),
             ),
+            // Tài khoản đã đăng ký email thì tự đặt lại qua email: admin không cấp 123456 được nữa
+            if (y['co_email'] == true)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text(
+                  'Tài khoản này đã đăng ký email nên tự đặt lại mật khẩu bằng mã gửi về email. '
+                      'Admin chỉ có thể từ chối yêu cầu này.',
+                  style: TextStyle(fontSize: 12, color: AppStyle.danger),
+                ),
+              ),
             const SizedBox(height: 10),
             Row(
               children: [
@@ -311,7 +321,7 @@ class _AdminPasswordRequestsPageState extends State<AdminPasswordRequestsPage> {
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
                         backgroundColor: AppStyle.primary),
-                    onPressed: () => _issue(y),
+                    onPressed: y['co_email'] == true ? null : () => _issue(y),
                     icon: const Icon(Icons.key, size: 18),
                     label: const Text('Cấp lại mật khẩu 123456'),
                   ),

@@ -294,6 +294,8 @@ class _PayrollPageState extends State<PayrollPage> {
           final off = n['trangthai_nhansu'] == 'vo_hieu';
           final tong = n['tong'] as num;
           final gio = n['gio'] as num;
+          final tongDk = (n['tong_dukien'] as num?) ?? tong;
+          final gioDk = (n['gio_dukien'] as num?) ?? gio;
           Widget status;
           if (n['trangthai'] == 'da_tra') {
             status = const StatusChip('Đã trả', kGreen);
@@ -333,11 +335,23 @@ class _PayrollPageState extends State<PayrollPage> {
                             '${(n['phat'] as num) > 0 ? ' · -${vnd(n['phat'] as num)} phạt' : ''}',
                         style: const TextStyle(fontSize: 12, color: AppStyle.soft)),
                     const SizedBox(height: 6),
-                    Text('${vnd(tong)} đ',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 16,
-                            color: AppStyle.primary)),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text('${vnd(tong)} đ',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 16,
+                                color: AppStyle.primary)),
+                        const Text(' · thực tế',
+                            style:
+                            TextStyle(fontSize: 11, color: AppStyle.soft)),
+                      ],
+                    ),
+                    Text(
+                        'Dự kiến theo lịch đã chốt: ${vnd(tongDk)} đ '
+                            '(${gioDk.toStringAsFixed(gioDk == gioDk.roundToDouble() ? 0 : 1)} giờ)',
+                        style: const TextStyle(fontSize: 11, color: kAmber)),
                   ],
                 ),
               ),

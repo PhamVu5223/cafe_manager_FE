@@ -1,8 +1,20 @@
+// lib/schedule_page.dart
+//
+// XEM LỊCH LÀM VIỆC CỦA CẢ QUÁN (từ 3 tuần trước đến tuần sau) - dạng BẢNG
+// giống bảng đăng ký lịch (shift_register_page.dart) và bảng phân công/chốt
+// lịch (shift_assign_page.dart): hàng = ca, cột = 7 ngày, dùng chung WeekGrid.
+// Khác với 2 trang kia: đây CHỈ XEM, không chạm vào ô được (onCellTap = null).
+// Tuần sau có 2 trạng thái: DỰ KIẾN (chưa chốt) và ĐÃ CHỐT.
+// Khi lịch còn dự kiến, nhân viên gửi được yêu cầu chỉnh sửa cho quản lý.
+//
+// Dữ liệu: nv_lich_quan(p_tuan) - trả về cùng cấu trúc ca/dang_ky như bên
+// shift_register_page.dart nên dùng chung được WeekGrid.
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app_style.dart';
 import 'AppSession.dart';
+import 'leave_shift_widgets.dart';
+import 'week_grid.dart';
 
 /// Xem lịch làm việc của cả quán: từ 3 tuần trước đến tuần sau.
 /// Tuần sau có 2 trạng thái: DỰ KIẾN (chưa chốt) và ĐÃ CHỐT.
@@ -15,20 +27,12 @@ class SchedulePage extends StatefulWidget {
 }
 
 class _SchedulePageState extends State<SchedulePage> {
-  static const _amber = Color(0xFFFFB74D);
-  static const _amberBg = Color(0xFFFFF3E0);
-  static const _green = Color(0xFF2E7D32);
-
   static const _tabs = [
     (-3, '3 tuần trước'),
     (-2, '2 tuần trước'),
     (-1, 'Tuần trước'),
     (0, 'Tuần này'),
     (1, 'Tuần sau'),
-  ];
-
-  static const _thu = [
-    'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật'
   ];
 
   int _tuan = 0;
@@ -44,32 +48,10 @@ class _SchedulePageState extends State<SchedulePage> {
     _load();
   }
 
-  // ---------- tiện ích ----------
-  String _dm(DateTime d) =>
-      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
-
-  String _key(DateTime d) =>
-      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-
-  String _caName(String maca) {
-    switch (maca) {
-      case 'ca_sang':
-        return 'Ca sáng';
-      case 'ca_chieu':
-        return 'Ca chiều';
-      case 'ca_trua':
-        return 'Ca trưa';
-      case 'ca_toi':
-        return 'Ca tối';
-      default:
-        final t = maca.replaceAll('_', ' ').trim();
-        return t.isEmpty ? maca : t[0].toUpperCase() + t.substring(1);
-    }
-  }
-
-  String _hm(dynamic t) {
-    final s = '$t';
-    return s.length >= 5 ? s.substring(0, 5) : s;
+  List<String> get _days {
+    final d0 = DateTime.tryParse('${_data?['tu_ngay']}');
+    if (d0 == null) return [];
+    return List.generate(7, (i) => isoOf(d0.add(Duration(days: i))));
   }
 
   // ---------- tải dữ liệu ----------
@@ -80,14 +62,7 @@ class _SchedulePageState extends State<SchedulePage> {
       _error = null;
     });
     try {
-      final res = await Supabase.instance.client.rpc(
-        'nv_lich_quan',
-        params: {
-          'p_sdt': AppSession.sdt,
-          'p_password': AppSession.password,
-          'p_tuan': _tuan,
-        },
-      );
+      final res = await callRpc('nv_lich_quan', {'p_tuan': _tuan});
       if (!mounted || id != _reqId) return;
       setState(() => _data = Map<String, dynamic>.from(res as Map));
     } catch (e) {
@@ -149,23 +124,40 @@ class _SchedulePageState extends State<SchedulePage> {
     if (text == null) return;
 
     try {
-      await Supabase.instance.client.rpc('nv_gui_yeucau_sua_lich', params: {
-        'p_sdt': AppSession.sdt,
-        'p_password': AppSession.password,
+      await callRpc('nv_gui_yeucau_sua_lich', {
         'p_tuan_tu_ngay': '$tu',
         'p_noidung': text,
       });
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Đã gửi yêu cầu chỉnh sửa cho quản lý')),
-      );
+      showMsg(context, 'Đã gửi yêu cầu chỉnh sửa cho quản lý');
       await _load();
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(errText(e))));
-      }
+      if (mounted) showMsg(context, errText(e));
     }
+  }
+
+  /// Những người hiển thị trong một ô (ngày, ca) - có thể nhiều người cùng ca.
+  /// Màu tên giống quy ước ở trang đăng ký/phân công: cam = chờ chốt, xanh =
+  /// đã chốt; riêng tên của chính mình luôn tô màu chính (primary) và in đậm.
+  List<GridPerson> _people(String day, String maca) {
+    final d = _data;
+    if (d == null) return const [];
+    final me = d['toi'];
+    var entries = asList(d['dang_ky'])
+        .where((e) => '${e['ngaylam']}' == day && '${e['maca']}' == maca)
+        .toList();
+    if (_onlyMine) entries = entries.where((e) => e['manhansu'] == me).toList();
+
+    return [
+      for (final e in entries)
+        GridPerson(
+          e['manhansu'] == me ? 'Bạn' : '${e['ten']}',
+          e['manhansu'] == me
+              ? AppStyle.primary
+              : (e['trangthai'] == 'da_dang_ky' ? kAmber : kGreen),
+          bold: e['manhansu'] == me,
+        ),
+    ];
   }
 
   // ---------- giao diện ----------
@@ -185,16 +177,17 @@ class _SchedulePageState extends State<SchedulePage> {
           ),
         ],
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: Column(
-            children: [
-              _weekTabs(),
-              Expanded(child: _content()),
-            ],
+      body: Column(
+        children: [
+          _weekTabs(),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                ? ErrorView(_error!, _load)
+                : _content(),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -229,62 +222,58 @@ class _SchedulePageState extends State<SchedulePage> {
   }
 
   Widget _content() {
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_error != null || _data == null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(_error ?? 'Không tải được dữ liệu',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppStyle.danger)),
-              const SizedBox(height: 12),
-              FilledButton(
-                style:
-                FilledButton.styleFrom(backgroundColor: AppStyle.primary),
-                onPressed: _load,
-                child: const Text('Thử lại'),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    final d = _data!;
-    final start = DateTime.parse('${d['tu_ngay']}');
-    final end = DateTime.parse('${d['den_ngay']}');
-    final today = '${d['hom_nay']}';
-    final me = d['toi'];
-    final ca = (d['ca'] as List)
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
-    final entries = (d['dang_ky'] as List)
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
-
-    // gom theo 'ngày|ca'
-    final byCell = <String, List<Map<String, dynamic>>>{};
-    for (final e in entries) {
-      (byCell['${e['ngaylam']}|${e['maca']}'] ??= []).add(e);
-    }
+    final d = _data;
+    if (d == null) return const SizedBox.shrink();
 
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
-          Text('Tuần ${_dm(start)} – ${_dm(end)}',
-              style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
-                  color: AppStyle.ink)),
-          const SizedBox(height: 8),
-          _statusBanner('${d['trangthai']}'),
-          if (_tuan == 1) _requestsCard(d['yeu_cau'] as List),
-          const SizedBox(height: 10),
+          CardBox(
+            child: Row(
+              children: [
+                const Icon(Icons.event_note, color: AppStyle.primary),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Tuần ${dm('${d['tu_ngay']}')} - ${dm('${d['den_ngay']}')}',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                              color: AppStyle.ink)),
+                      const SizedBox(height: 2),
+                      Text(_weekNote('${d['trangthai']}'),
+                          style:
+                          const TextStyle(color: AppStyle.soft, fontSize: 13)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (_tuan == 1 && '${d['trangthai']}' == 'du_kien')
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const InfoBanner(
+                      'Lịch DỰ KIẾN: quản lý chưa chốt, có thể còn thay đổi. '
+                          'Nếu thấy sai sót, bạn có thể gửi yêu cầu chỉnh sửa.'),
+                  const SizedBox(height: 8),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: AppStyle.primary),
+                    onPressed: _sendRequest,
+                    icon: const Icon(Icons.edit_note),
+                    label: const Text('Yêu cầu chỉnh sửa'),
+                  ),
+                ],
+              ),
+            ),
+          if (_tuan == 1) _requestsCard(asList(d['yeu_cau'] ?? const [])),
           Row(
             children: [
               SegmentedButton<bool>(
@@ -299,109 +288,37 @@ class _SchedulePageState extends State<SchedulePage> {
             ],
           ),
           const SizedBox(height: 10),
-          _legend(),
+          const Wrap(
+            spacing: 14,
+            runSpacing: 6,
+            children: [
+              _Dot(AppStyle.primary, 'Bạn'),
+              _Dot(kAmber, 'Đồng nghiệp (chờ chốt)'),
+              _Dot(kGreen, 'Đồng nghiệp (đã chốt)'),
+            ],
+          ),
           const SizedBox(height: 10),
-          for (var i = 0; i < 7; i++)
-            _dayCard(start.add(Duration(days: i)), i, ca, byCell, me, today),
+          WeekGrid(
+            days: _days,
+            ca: asList(d['ca']),
+            peopleOf: _people,
+            // chỉ xem, không chạm vào ô được
+            onCellTap: null,
+            highlight: (day, maca) => day == '${d['hom_nay']}',
+          ),
         ],
       ),
     );
   }
 
-  Widget _statusBanner(String tt) {
-    // Chỉ tuần sau mới có trạng thái dự kiến / đã chốt
-    if (_tuan != 1) {
-      final text = _tuan == 0 ? 'Tuần hiện tại' : 'Tuần đã qua';
-      return Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(AppStyle.radius),
-        ),
-        child: Row(
-          children: [
-            Icon(_tuan == 0 ? Icons.today : Icons.history,
-                size: 18, color: AppStyle.soft),
-            const SizedBox(width: 8),
-            Text(text,
-                style: const TextStyle(color: AppStyle.soft, fontSize: 13)),
-          ],
-        ),
-      );
-    }
-
-    if (tt == 'du_kien') {
-      return Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: _amberBg,
-          borderRadius: BorderRadius.circular(AppStyle.radius),
-          border: Border.all(color: _amber),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Row(
-              children: [
-                Icon(Icons.hourglass_top, size: 20, color: Color(0xFFE65100)),
-                SizedBox(width: 8),
-                Text('Lịch DỰ KIẾN',
-                    style: TextStyle(
-                        fontWeight: FontWeight.w700, color: AppStyle.ink)),
-              ],
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Quản lý chưa chốt lịch này, có thể còn thay đổi. '
-                  'Nếu thấy sai sót, bạn có thể gửi yêu cầu chỉnh sửa.',
-              style: TextStyle(fontSize: 13, color: AppStyle.ink),
-            ),
-            const SizedBox(height: 8),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: AppStyle.primary),
-              onPressed: _sendRequest,
-              icon: const Icon(Icons.edit_note),
-              label: const Text('Yêu cầu chỉnh sửa'),
-            ),
-          ],
-        ),
-      );
-    }
-
-    if (tt == 'da_chot') {
-      return Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: const Color(0x1A2E7D32),
-          borderRadius: BorderRadius.circular(AppStyle.radius),
-          border: Border.all(color: _green),
-        ),
-        child: const Row(
-          children: [
-            Icon(Icons.verified, size: 20, color: _green),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text('Lịch ĐÃ CHỐT, đây là lịch chính thức.',
-                  style: TextStyle(
-                      fontWeight: FontWeight.w700, color: AppStyle.ink)),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppStyle.radius),
-      ),
-      child: const Text('Chưa có ca nào được đăng ký cho tuần này.',
-          style: TextStyle(color: AppStyle.soft)),
-    );
+  String _weekNote(String tt) {
+    if (_tuan != 1) return _tuan == 0 ? 'Tuần hiện tại.' : 'Tuần đã qua.';
+    if (tt == 'du_kien') return 'Lịch tuần sau - DỰ KIẾN, chưa chốt.';
+    if (tt == 'da_chot') return 'Lịch tuần sau - ĐÃ CHỐT, là lịch chính thức.';
+    return 'Chưa có ca nào được đăng ký cho tuần sau.';
   }
 
-  Widget _requestsCard(List raw) {
+  Widget _requestsCard(List<Map<String, dynamic>> raw) {
     if (raw.isEmpty) return const SizedBox.shrink();
     String label(String s) {
       switch (s) {
@@ -414,13 +331,7 @@ class _SchedulePageState extends State<SchedulePage> {
       }
     }
 
-    return Container(
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppStyle.radius),
-      ),
+    return CardBox(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -435,22 +346,13 @@ class _SchedulePageState extends State<SchedulePage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: Text('${(r as Map)['noidung']}',
+                    child: Text('${r['noidung']}',
                         style: const TextStyle(
                             fontSize: 13, color: AppStyle.ink)),
                   ),
                   const SizedBox(width: 8),
-                  Container(
-                    padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppStyle.background,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(label('${r['trangthai']}'),
-                        style: const TextStyle(
-                            fontSize: 11, color: AppStyle.primary)),
-                  ),
+                  StatusChip(
+                      label(r['trangthai']?.toString() ?? ''), AppStyle.primary),
                 ],
               ),
             ),
@@ -458,177 +360,23 @@ class _SchedulePageState extends State<SchedulePage> {
       ),
     );
   }
+}
 
-  Widget _legend() {
-    Widget item(Color fill, Color border, String text) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 14,
-          height: 14,
-          decoration: BoxDecoration(
-            color: fill,
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: border, width: 1.5),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Text(text,
-            style: const TextStyle(fontSize: 12, color: AppStyle.ink)),
-      ],
-    );
-    return Wrap(
-      spacing: 14,
-      runSpacing: 6,
-      children: [
-        item(AppStyle.primary, AppStyle.primary, 'Của bạn'),
-        item(Colors.white, AppStyle.line, 'Đồng nghiệp (đã chốt)'),
-        item(_amberBg, _amber, 'Dự kiến'),
-      ],
-    );
-  }
+/// Chấm màu + chữ chú thích (giống trang đăng ký/phân công lịch).
+class _Dot extends StatelessWidget {
+  const _Dot(this.color, this.text);
+  final Color color;
+  final String text;
 
-  Widget _dayCard(
-      DateTime day,
-      int i,
-      List<Map<String, dynamic>> ca,
-      Map<String, List<Map<String, dynamic>>> byCell,
-      dynamic me,
-      String today,
-      ) {
-    final dk = _key(day);
-    final isToday = dk == today;
-
-    // các dòng ca có nội dung để hiển thị
-    final rows = <Widget>[];
-    for (final c in ca) {
-      final maca = '${c['maca']}';
-      var list = byCell['$dk|$maca'] ?? const <Map<String, dynamic>>[];
-      if (_onlyMine) list = list.where((e) => e['manhansu'] == me).toList();
-      if (_onlyMine && list.isEmpty) continue;
-
-      rows.add(Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: 92,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(_caName(maca),
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                          color: AppStyle.ink)),
-                  Text('${_hm(c['giobatdau'])}–${_hm(c['gioketthuc'])}',
-                      style:
-                      const TextStyle(fontSize: 11, color: AppStyle.soft)),
-                ],
-              ),
-            ),
-            Expanded(
-              child: list.isEmpty
-                  ? const Text('—', style: TextStyle(color: AppStyle.soft))
-                  : Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [for (final e in list) _pill(e, me)],
-              ),
-            ),
-          ],
-        ),
-      ));
-    }
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppStyle.radius),
-        border: isToday ? Border.all(color: AppStyle.primary, width: 1.5) : null,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text('${_thu[i]} · ${_dm(day)}',
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w700, color: AppStyle.primary)),
-              if (isToday) ...[
-                const SizedBox(width: 8),
-                Container(
-                  padding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppStyle.primary,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Text('Hôm nay',
-                      style: TextStyle(fontSize: 10, color: Colors.white)),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 4),
-          if (rows.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 6),
-              child: Text('Không có ca',
-                  style: TextStyle(color: AppStyle.soft, fontSize: 13)),
-            )
-          else
-            ...rows,
-        ],
-      ),
-    );
-  }
-
-  Widget _pill(Map<String, dynamic> e, dynamic me) {
-    final mine = e['manhansu'] == me;
-    final tentative = e['trangthai'] == 'da_dang_ky';
-
-    Color fill;
-    Color border;
-    Color text;
-    if (mine) {
-      fill = AppStyle.primary;
-      border = AppStyle.primary;
-      text = Colors.white;
-    } else if (tentative) {
-      fill = _amberBg;
-      border = _amber;
-      text = AppStyle.ink;
-    } else {
-      fill = Colors.white;
-      border = AppStyle.line;
-      text = AppStyle.ink;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: fill,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: border, width: 1.2),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (tentative) ...[
-            Icon(Icons.hourglass_top, size: 11, color: text),
-            const SizedBox(width: 3),
-          ],
-          Text('${e['ten']}',
-              style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: mine ? FontWeight.w700 : FontWeight.w500,
-                  color: text)),
-        ],
-      ),
-    );
+  @override
+  Widget build(BuildContext context) {
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+      const SizedBox(width: 6),
+      Text(text, style: const TextStyle(fontSize: 12, color: AppStyle.ink)),
+    ]);
   }
 }

@@ -7,7 +7,7 @@ import 'leave_shift_widgets.dart';
 
 /// Nhân viên: xin nghỉ phép và pass ca.
 /// - Nghỉ phép: từ 3 ngày liên tiếp, không nằm trong tuần sau. Quản lý duyệt.
-/// - Pass ca: chỉ ca ĐÃ CHỐT của tuần sau. Người nhận đồng ý thì lịch tự chuyển sang họ.
+/// - Pass ca: chỉ ca ĐÃ CHỐT và CHƯA BẮT ĐẦU. Người nhận đồng ý thì lịch tự chuyển sang họ.
 class LeaveShiftPage extends StatelessWidget {
   /// initialTab: 0 = Nghỉ phép, 1 = Pass ca (dùng khi mở từ thông báo).
   const LeaveShiftPage({super.key, this.initialTab = 0});
@@ -342,8 +342,8 @@ class _PassTabState extends State<_PassTab> {
     if (ca.isEmpty) {
       showMsg(
           context,
-          'Bạn chưa có ca đã chốt của tuần sau '
-              '(${dm('${res['tu_ngay']}')} - ${dm('${res['den_ngay']}')}).');
+          'Bạn chưa có ca nào có thể pass '
+              '(phải là ca đã chốt lịch và chưa bắt đầu).');
       return;
     }
 
@@ -452,7 +452,7 @@ class _PassTabState extends State<_PassTab> {
         padding: const EdgeInsets.all(16),
         children: [
           const InfoBanner(
-              'Chỉ pass được ca đã chốt lịch của tuần sau. Người nhận đồng ý '
+              'Chỉ pass được ca đã chốt lịch và chưa bắt đầu. Người nhận đồng ý '
                   'thì lịch làm tự chuyển sang họ, quản lý xem được yêu cầu này.'),
           const SizedBox(height: 12),
           FilledButton.icon(

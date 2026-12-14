@@ -4,9 +4,16 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app_style.dart';
 import 'AppSession.dart';
+import 'disable_dialog.dart';
 
-/// Admin: quản lý tài khoản (thêm, đổi vai trò, vô hiệu hóa / kích hoạt lại).
-/// Admin không tự ý đặt lại mật khẩu; chỉ cấp khi có yêu cầu (trang Yêu cầu mật khẩu).
+/// Admin: Nhân sự - gộp 2 chức năng cũ "Quản lý tài khoản" và "Danh sách
+/// nhân sự" làm 1 trang: xem danh sách + tìm kiếm + xem chi tiết, kèm các
+/// thao tác quản lý (thêm, đổi vai trò, vô hiệu hóa / kích hoạt lại).
+/// Admin không tự ý đặt lại mật khẩu; chỉ cấp khi có yêu cầu (trang Yêu
+/// cầu mật khẩu).
+/// Hệ thống chỉ có DUY NHẤT 1 admin: không đổi vai trò của tài khoản admin
+/// (kể cả chính mình) qua trang này, và khi đổi vai trò cho người khác
+/// cũng không có lựa chọn "Admin" - chỉ đổi qua lại giữa Nhân viên/Quản lý.
 class AdminAccountsPage extends StatefulWidget {
   const AdminAccountsPage({super.key});
 
@@ -18,8 +25,11 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
   List<Map<String, dynamic>> _all = [];
   bool _loading = true;
   String? _error;
+  String _q = '';
 
-  static const _roles = ['admin', 'quan_ly', 'nhan_vien'];
+  // Chỉ 1 admin duy nhất trong hệ thống -> không cho đổi vai trò thành
+  // admin qua màn hình này.
+  static const _roles = ['quan_ly', 'nhan_vien'];
   static const _defaultPw = '123456';
 
   @override
@@ -83,6 +93,10 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
   }
 
   Future<void> _changeRole(Map<String, dynamic> n) async {
+    // Phòng xa: tài khoản admin không đổi vai trò qua đây (nút này cũng
+    // không hiện cho admin, nhưng chặn lại ở đây cho chắc).
+    if (n['vaitro'] == 'admin') return;
+
     final picked = await showDialog<String>(
       context: context,
       builder: (ctx) => SimpleDialog(
@@ -118,6 +132,8 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
   Future<void> _addAccount() async {
     final name = TextEditingController();
     final phone = TextEditingController();
+    final luong = TextEditingController(text: '0');
+    final phucap = TextEditingController(text: '0');
     final formKey = GlobalKey<FormState>();
 
     final ok = await showDialog<bool>(
@@ -151,6 +167,33 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
                       ? null
                       : 'Số điện thoại gồm 10 hoặc 11 chữ số',
                 ),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: luong,
+                  keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                      labelText: 'Lương theo giờ (đ/giờ)'),
+                  validator: (v) {
+                    final x = double.tryParse((v ?? '').trim());
+                    if (x == null) return 'Nhập một số';
+                    if (x < 0) return 'Không được âm';
+                    return null;
+                  },
+                ),
+                TextFormField(
+                  controller: phucap,
+                  keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+                  decoration:
+                  const InputDecoration(labelText: 'Phụ cấp (đ)'),
+                  validator: (v) {
+                    final x = double.tryParse((v ?? '').trim());
+                    if (x == null) return 'Nhập một số';
+                    if (x < 0) return 'Không được âm';
+                    return null;
+                  },
+                ),
                 const SizedBox(height: 12),
                 const Text(
                   'Tài khoản mới là Nhân viên, mật khẩu mặc định $_defaultPw. '
@@ -182,46 +225,43 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
         {
           'p_ten': name.text.trim(),
           'p_sdt_moi': phone.text.trim(),
+          'p_luongtheogio': double.tryParse(luong.text.trim()) ?? 0,
+          'p_phucap': double.tryParse(phucap.text.trim()) ?? 0,
         },
         'Đã thêm tài khoản (mật khẩu mặc định $_defaultPw)',
       );
     }
     name.dispose();
     phone.dispose();
+    luong.dispose();
+    phucap.dispose();
   }
 
   /// "Xóa" tài khoản = VÔ HIỆU HÓA (xóa mềm): không xóa dữ liệu nào.
-  /// Người bị vô hiệu vẫn đăng nhập được nhưng chỉ xem được phiếu lương;
-  /// các ca sắp tới bị hủy, không còn đăng ký lịch được. Có thể kích hoạt lại.
+  /// Admin chọn vô hiệu ngay hoặc HẸN đến hết một ngày (ví dụ hết tuần làm việc).
+  /// Người bị vô hiệu vẫn đăng nhập được nhưng chỉ xem được phiếu lương. Có thể kích hoạt lại.
   Future<void> _disable(Map<String, dynamic> n) async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Vô hiệu hóa tài khoản?'),
-        content: Text(
-          'Vô hiệu hóa tài khoản ${n['tennhansu']} (${n['sdt']})?\n\n'
-              '• Chỉ còn xem được phiếu lương, không dùng được chức năng khác.\n'
-              '• Các ca từ hôm nay trở đi (chưa chấm công) bị hủy, không đăng ký lịch tuần sau được nữa.\n'
-              '• Dữ liệu chấm công, lương được giữ nguyên.\n'
-              '• Có thể kích hoạt lại bất cứ lúc nào.',
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Hủy')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppStyle.danger),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Vô hiệu hóa'),
-          ),
-        ],
-      ),
-    );
-    if (yes != true) return;
+    final c = await showDisableDialog(context,
+        name: '${n['tennhansu']}', phone: '${n['sdt']}');
+    if (c == null) return;
     await _call(
       'ad_vohieu_nhansu',
+      {
+        'p_manhansu': n['manhansu'],
+        if (c.iso != null) 'p_ngay_cuoi': c.iso,
+      },
+      c.iso == null
+          ? 'Đã vô hiệu hóa tài khoản ${n['tennhansu']}'
+          : 'Đã hẹn vô hiệu hóa ${n['tennhansu']} sau ngày ${ngayVN(c.iso!)}',
+    );
+  }
+
+  /// Hủy lịch hẹn vô hiệu hóa: nhân sự tiếp tục làm việc bình thường.
+  Future<void> _cancelSchedule(Map<String, dynamic> n) async {
+    await _call(
+      'ad_huy_hen_vohieu',
       {'p_manhansu': n['manhansu']},
-      'Đã vô hiệu hóa tài khoản ${n['tennhansu']}',
+      'Đã hủy hẹn vô hiệu hóa ${n['tennhansu']}',
     );
   }
 
@@ -234,14 +274,85 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
     );
   }
 
+  /// Xem chi tiết 1 nhân sự (gộp từ staff_list_page.dart cũ).
+  void _showDetail(Map<String, dynamic> n) {
+    Widget row(String k, String v) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 120,
+            child: Text(k, style: const TextStyle(color: AppStyle.soft)),
+          ),
+          Expanded(
+            child: Text(v,
+                style: const TextStyle(
+                    color: AppStyle.ink, fontWeight: FontWeight.w600)),
+          ),
+        ],
+      ),
+    );
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${n['tennhansu']}',
+                  style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: AppStyle.primary)),
+              const SizedBox(height: 8),
+              row('Mã nhân sự', '${n['manhansu']}'),
+              row('Vai trò', _roleName(n['vaitro'] as String?)),
+              row('Giới tính', '${n['gioitinh'] ?? '-'}'),
+              row('Số điện thoại', '${n['sdt']}'),
+              if (n['vaitro'] != 'admin') ...[
+                row('Lương theo giờ', '${vnd(n['luongtheogio'] as num)} đ'),
+                row('Phụ cấp', '${vnd(n['phucap'] as num)} đ'),
+              ],
+              row('Ngày vào làm', ngayVN('${n['ngayvaolam']}')),
+              if (n['ngaybonhiem'] != null)
+                row('Ngày bổ nhiệm', ngayVN('${n['ngaybonhiem']}')),
+              if (n['trangthai'] == 'vo_hieu')
+                row('Trạng thái', 'Đã vô hiệu hóa'),
+              if (n['trangthai'] != 'vo_hieu' && n['ngay_cuoi_lam'] != null)
+                row('Làm việc đến',
+                    '${ngayVN('${n['ngay_cuoi_lam']}')} (sau đó vô hiệu)'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final q = _q.trim().toLowerCase();
+    final list = q.isEmpty
+        ? _all
+        : _all
+        .where((n) =>
+    '${n['tennhansu']}'.toLowerCase().contains(q) ||
+        '${n['sdt']}'.contains(q))
+        .toList();
+
     return Scaffold(
       backgroundColor: AppStyle.background,
       appBar: AppBar(
         backgroundColor: AppStyle.primary,
         foregroundColor: Colors.white,
-        title: const Text('Quản lý tài khoản'),
+        title: const Text('Nhân sự'),
         actions: [
           IconButton(
             tooltip: 'Tải lại',
@@ -257,11 +368,36 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
         label: const Text('Thêm tài khoản'),
         onPressed: _addAccount,
       ),
-      body: _body(),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: TextField(
+              onChanged: (v) => setState(() => _q = v),
+              decoration: InputDecoration(
+                hintText: 'Tìm theo tên hoặc số điện thoại',
+                prefixIcon: const Icon(Icons.search, color: AppStyle.soft),
+                filled: true,
+                fillColor: Colors.white,
+                contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppStyle.radius),
+                  borderSide: const BorderSide(color: AppStyle.line),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppStyle.radius),
+                  borderSide: const BorderSide(color: AppStyle.line),
+                ),
+              ),
+            ),
+          ),
+          Expanded(child: _body(list)),
+        ],
+      ),
     );
   }
 
-  Widget _body() {
+  Widget _body(List<Map<String, dynamic>> list) {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null) {
       return Center(
@@ -285,74 +421,103 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
         ),
       );
     }
+    if (list.isEmpty) {
+      return const Center(
+        child: Text('Không có nhân sự nào',
+            style: TextStyle(color: AppStyle.soft)),
+      );
+    }
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
-        itemCount: _all.length,
+        itemCount: list.length,
         separatorBuilder: (_, __) => const SizedBox(height: 10),
         itemBuilder: (_, i) {
-          final n = _all[i];
+          final n = list[i];
           final name = '${n['tennhansu']}'.trim();
           final role = n['vaitro'] as String?;
           final off = n['trangthai'] == 'vo_hieu'; // tài khoản đã bị vô hiệu hóa
-          return Container(
-            padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
-            decoration: BoxDecoration(
-              color: Colors.white,
+          final hen = n['ngay_cuoi_lam']; // đã hẹn vô hiệu hóa sau ngày này (hoặc null)
+          return Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(AppStyle.radius),
+            child: InkWell(
               borderRadius: BorderRadius.circular(AppStyle.radius),
-            ),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 22,
-                  backgroundColor: off ? AppStyle.soft : AppStyle.primary,
-                  child: Text(
-                    name.isEmpty ? '?' : name[0].toUpperCase(),
-                    style: const TextStyle(
-                        color: Colors.white, fontWeight: FontWeight.bold),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(name,
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 16,
-                              color: AppStyle.ink)),
-                      const SizedBox(height: 2),
-                      Text(
-                          '${n['sdt']} · ${_roleName(role)}${off ? ' · Vô hiệu' : ''}',
-                          style: TextStyle(
-                              color: off ? AppStyle.danger : AppStyle.soft)),
-                    ],
-                  ),
-                ),
-                PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_vert, color: AppStyle.soft),
-                  onSelected: (v) {
-                    if (v == 'role') _changeRole(n);
-                    if (v == 'disable') _disable(n);
-                    if (v == 'activate') _activate(n);
-                  },
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(
-                        value: 'role', child: Text('Đổi vai trò')),
-                    // Không vô hiệu hóa admin (kể cả chính mình)
-                    if (role != 'admin' && off)
-                      const PopupMenuItem(
-                          value: 'activate', child: Text('Kích hoạt lại')),
-                    if (role != 'admin' && !off)
-                      const PopupMenuItem(
-                          value: 'disable',
-                          child: Text('Vô hiệu hóa',
-                              style: TextStyle(color: AppStyle.danger))),
+              onTap: () => _showDetail(n),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 22,
+                      backgroundColor: off ? AppStyle.soft : AppStyle.primary,
+                      child: Text(
+                        name.isEmpty ? '?' : name[0].toUpperCase(),
+                        style: const TextStyle(
+                            color: Colors.white, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(name,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 16,
+                                  color: AppStyle.ink)),
+                          const SizedBox(height: 2),
+                          Text(
+                              '${n['sdt']} · ${_roleName(role)}${off ? ' · Vô hiệu' : ''}'
+                                  '${(!off && hen != null) ? '\nLàm đến hết ${ngayVN('$hen')}, sau đó vô hiệu' : ''}',
+                              style: TextStyle(
+                                  color: (off || hen != null)
+                                      ? AppStyle.danger
+                                      : AppStyle.soft)),
+                        ],
+                      ),
+                    ),
+                    // Hệ thống chỉ có 1 admin: tài khoản admin (kể cả
+                    // chính mình) không có nút thao tác nào ở đây.
+                    if (role == 'admin')
+                      const SizedBox(width: 48)
+                    else
+                      PopupMenuButton<String>(
+                        icon:
+                        const Icon(Icons.more_vert, color: AppStyle.soft),
+                        onSelected: (v) {
+                          if (v == 'role') _changeRole(n);
+                          if (v == 'disable') _disable(n);
+                          if (v == 'activate') _activate(n);
+                          if (v == 'cancel_hen') _cancelSchedule(n);
+                        },
+                        itemBuilder: (_) => [
+                          const PopupMenuItem(
+                              value: 'role', child: Text('Đổi vai trò')),
+                          if (off)
+                            const PopupMenuItem(
+                                value: 'activate',
+                                child: Text('Kích hoạt lại')),
+                          if (!off && hen != null)
+                            const PopupMenuItem(
+                                value: 'cancel_hen',
+                                child: Text('Hủy hẹn vô hiệu hóa')),
+                          if (!off)
+                            PopupMenuItem(
+                                value: 'disable',
+                                child: Text(
+                                    hen == null
+                                        ? 'Vô hiệu hóa'
+                                        : 'Đổi ngày vô hiệu hóa',
+                                    style: const TextStyle(
+                                        color: AppStyle.danger))),
+                        ],
+                      ),
                   ],
                 ),
-              ],
+              ),
             ),
           );
         },

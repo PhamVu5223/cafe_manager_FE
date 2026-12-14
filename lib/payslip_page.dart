@@ -1,3 +1,4 @@
+// lib/payslip_page.dart
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -6,6 +7,11 @@ import 'AppSession.dart';
 
 /// Phiếu lương của nhân viên: xem theo TUẦN (đầy đủ chi tiết) hoặc THÁNG (chỉ tổng).
 /// Quán trả lương theo tuần, nên tháng = các tuần kết thúc (Chủ nhật) trong tháng đó.
+/// Mỗi phiếu hiện CẢ HAI số liệu:
+///  - LƯƠNG DỰ KIẾN: tính theo lịch làm ĐÃ CHỐT CUỐI CÙNG trong tuần (đã gồm các
+///    ca đổi/pass thành công), bất kể đã đến ngày làm hay đã chấm công hay chưa.
+///  - LƯƠNG THỰC TẾ: tính theo GIỜ CHẤM CÔNG THẬT, chỉ tính các ca đã chấm công.
+///    Đây mới là số tiền cuối cùng được trả.
 class PayslipPage extends StatefulWidget {
   const PayslipPage({super.key});
 
@@ -16,6 +22,8 @@ class PayslipPage extends StatefulWidget {
 class _PayslipPageState extends State<PayslipPage> {
   static const _green = Color(0xFF2E7D32);
   static const _orange = Color(0xFFE65100);
+  static const _amber = Color(0xFFEF6C00);
+  static const _amberBg = Color(0xFFFFF3E0);
 
   static const _thu = [
     'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật'
@@ -255,11 +263,41 @@ class _PayslipPageState extends State<PayslipPage> {
   Widget _monthView(Map<String, dynamic> m) {
     final tong = m['tong_nhan'] as num;
     final gio = m['tong_gio'] as num;
+    final tongDk = (m['tong_nhan_dukien'] as num?) ?? tong;
+    final gioDk = (m['tong_gio_dukien'] as num?) ?? gio;
     final tam = m['tam_tinh'] == true;
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        // LƯƠNG DỰ KIẾN: theo lịch đã chốt, trước khi trừ hao hụt đi muộn/vắng
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: _amberBg,
+            borderRadius: BorderRadius.circular(AppStyle.radius),
+            border: Border.all(color: _amber),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Lương dự kiến (theo lịch đã chốt)',
+                  style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      color: Color(0xFFE65100))),
+              const SizedBox(height: 4),
+              Text('${_money(tongDk)} · ${_h(gioDk)} giờ',
+                  style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppStyle.ink)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+
+        // LƯƠNG THỰC TẾ: theo giờ chấm công, số tiền sẽ được trả
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
@@ -272,7 +310,7 @@ class _PayslipPageState extends State<PayslipPage> {
               Row(
                 children: [
                   const Expanded(
-                    child: Text('Tiền nhận trong tháng',
+                    child: Text('Lương thực tế (theo giờ chấm công)',
                         style: TextStyle(color: Colors.white70)),
                   ),
                   if (tam) _chip('Tạm tính', const Color(0xFFFFB74D)),
@@ -307,7 +345,9 @@ class _PayslipPageState extends State<PayslipPage> {
             'Tổng hợp từ ${m['so_tuan']} tuần kết thúc trong tháng '
                 '(quán trả lương theo tuần).'
                 '${tam ? ' Có tuần chưa kết thúc nên số liệu là tạm tính.' : ''}'
-                ' Muốn xem chi tiết từng khoản, chuyển sang "Theo tuần".',
+                ' Dự kiến tính theo lịch đã chốt, thực tế tính theo giờ chấm công '
+                '(có thể thấp hơn nếu đi muộn/vắng). Muốn xem chi tiết từng khoản, '
+                'chuyển sang "Theo tuần".',
             style: const TextStyle(fontSize: 13, color: AppStyle.soft),
           ),
         ),
@@ -332,6 +372,12 @@ class _PayslipPageState extends State<PayslipPage> {
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList();
 
+    // Lương dự kiến: theo lịch đã chốt cuối cùng của tuần (sau pass ca)
+    final tongDk = (w['tong_nhan_dukien'] as num?) ?? tong;
+    final tienCaDk = (w['tien_ca_dukien'] as num?) ?? tienCa;
+    final gioDk = (w['tong_gio_dukien'] as num?) ?? gio;
+    final soCaDk = w['so_ca_dukien'] ?? w['so_ca'];
+
     // nhãn trạng thái phiếu lương
     Widget status;
     if (w['tam_tinh'] == true) {
@@ -347,7 +393,46 @@ class _PayslipPageState extends State<PayslipPage> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        // Thẻ tổng nhận
+        // Thẻ LƯƠNG DỰ KIẾN: theo lịch làm đã chốt cuối cùng (sau pass ca),
+        // không phụ thuộc đã chấm công hay chưa.
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: _amberBg,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: _amber),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.event_available, size: 18, color: Color(0xFFE65100)),
+                  SizedBox(width: 6),
+                  Text('Lương dự kiến',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFFE65100))),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(_money(tongDk),
+                  style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                      color: AppStyle.ink)),
+              const SizedBox(height: 6),
+              Text(
+                'Tính theo lịch đã chốt cuối cùng của tuần này (đã gồm ca đổi/pass '
+                    'thành công) · ${_h(gioDk)} giờ · $soCaDk ca',
+                style: const TextStyle(fontSize: 12, color: AppStyle.ink),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+
+        // Thẻ LƯƠNG THỰC TẾ (số tiền sẽ được trả): theo giờ chấm công thật
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
@@ -360,7 +445,7 @@ class _PayslipPageState extends State<PayslipPage> {
               Row(
                 children: [
                   const Expanded(
-                    child: Text('Tổng nhận',
+                    child: Text('Lương thực tế (theo chấm công)',
                         style: TextStyle(color: Colors.white70)),
                   ),
                   status,
@@ -385,8 +470,8 @@ class _PayslipPageState extends State<PayslipPage> {
         ),
         const SizedBox(height: 12),
 
-        // Các khoản
-        _card('Các khoản', [
+        // Các khoản (dựa trên số liệu thực tế - số tiền sẽ được trả)
+        _card('Các khoản (lương thực tế)', [
           _line('Lương ca (${_h(gio)} giờ)', _money(tienCa)),
           _line('Phụ cấp', '+ ${_money(phucap)}'),
           _line('Thưởng', '+ ${_money(thuong)}'),
@@ -394,6 +479,14 @@ class _PayslipPageState extends State<PayslipPage> {
               valueColor: phat > 0 ? AppStyle.danger : null),
           const Divider(height: 20),
           _line('Tổng nhận', _money(tong), bold: true),
+          if (tienCaDk != tienCa) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Nếu đi làm đủ đúng lịch đã chốt: lương ca dự kiến '
+                  '${_money(tienCaDk)} (chênh lệch do đi muộn/về sớm/vắng/chưa đến ngày làm).',
+              style: const TextStyle(fontSize: 11, color: AppStyle.soft),
+            ),
+          ],
           if (ghichu != null && '$ghichu'.trim().isNotEmpty) ...[
             const SizedBox(height: 6),
             Text('Ghi chú: $ghichu',

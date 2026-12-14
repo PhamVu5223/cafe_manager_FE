@@ -6,6 +6,7 @@ import 'admin_password_requests_page.dart';
 import 'admin_shift_types_page.dart';
 import 'app_style.dart';
 import 'leave_shift_page.dart';
+import 'leave_shift_widgets.dart'; // confirmDialog() - hỏi xác nhận trước khi đăng xuất
 import 'login_page.dart';
 import 'manager_leave_page.dart';
 import 'notification_bell.dart';
@@ -18,6 +19,7 @@ import 'AppSession.dart';
 import 'shift_assign_page.dart';
 import 'shift_register_page.dart';
 import 'staff_list_page.dart';
+import 'thongke_page.dart';
 
 /// Tăng giá trị này để menu vẽ lại lời chào (sau khi sửa tên ở Thông tin cá nhân).
 final _profileRev = ValueNotifier<int>(0);
@@ -58,8 +60,18 @@ class _MenuShell extends StatelessWidget {
           IconButton(
             tooltip: 'Đăng xuất',
             icon: const Icon(Icons.logout),
-            onPressed: () {
-              AppSession.clear();
+            onPressed: () async {
+              final sure = await confirmDialog(context,
+                  title: 'Đăng xuất?',
+                  message: 'Bạn sẽ cần đăng nhập lại để tiếp tục sử dụng.',
+                  okText: 'Đăng xuất',
+                  danger: true);
+              if (sure != true) return;
+              // Thu hồi mã phiên (token) ở server trước khi xóa phiên tại
+              // máy, để thiết bị này không còn dùng được nữa sau khi
+              // đăng xuất.
+              await AppSession.dangXuat();
+              if (!context.mounted) return;
               Navigator.pushAndRemoveUntil(
                 context,
                 MaterialPageRoute(builder: (_) => const LoginPage()),
@@ -324,6 +336,14 @@ class ManagerMenu extends StatelessWidget {
             MaterialPageRoute(builder: (_) => const PayrollPage()),
           ),
         ),
+        MenuItem(
+          Icons.insights,
+          'Thống kê',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const ThongKePage()),
+          ),
+        ),
         _sendNoticeItem(context),
         _profileItem(context, user),
       ],
@@ -383,6 +403,14 @@ class AdminMenu extends StatelessWidget {
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const PayrollPage()),
+          ),
+        ),
+        MenuItem(
+          Icons.insights,
+          'Thống kê',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const ThongKePage()),
           ),
         ),
         _sendNoticeItem(context),

@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app_style.dart';
 import 'AppSession.dart';
 import 'login_page.dart';
+import 'leave_shift_widgets.dart'; // confirmDialog() - hỏi xác nhận trước khi đăng xuất
 
 /// Tự đổi mật khẩu (mọi vai trò).
 /// forced = true: dùng khi admin cấp mật khẩu tạm / tài khoản mới, bắt buộc đổi
@@ -51,8 +52,10 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
         'p_password': _current,
         'p_matkhau_moi': _newCtl.text,
       });
-      // Các hàm khác dùng mật khẩu trong phiên, phải cập nhật theo mật khẩu mới
-      AppSession.password = _newCtl.text;
+      // Lưu ý: phiên đang dùng mã phiên (token) do server cấp khi đăng
+      // nhập, KHÔNG phải mật khẩu thật, nên không cần (và không được)
+      // gán mật khẩu mới vào đây - token vẫn còn hiệu lực bình thường
+      // dù mật khẩu đã đổi, không bị ảnh hưởng.
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Đã đổi mật khẩu')));
@@ -116,8 +119,16 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
               IconButton(
                 tooltip: 'Đăng xuất',
                 icon: const Icon(Icons.logout),
-                onPressed: () {
-                  AppSession.clear();
+                onPressed: () async {
+                  final sure = await confirmDialog(context,
+                      title: 'Đăng xuất?',
+                      message:
+                      'Bạn chưa đổi mật khẩu. Lần sau đăng nhập vẫn sẽ phải đổi trước khi vào app.',
+                      okText: 'Đăng xuất',
+                      danger: true);
+                  if (sure != true) return;
+                  await AppSession.dangXuat();
+                  if (!context.mounted) return;
                   Navigator.pushAndRemoveUntil(
                     context,
                     MaterialPageRoute(builder: (_) => const LoginPage()),

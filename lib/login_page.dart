@@ -67,9 +67,17 @@ class _LoginPageState extends State<LoginPage> {
     });
 
     try {
+      // Lấy mã thiết bị (tự sinh, lưu bền trên máy) để server có thể
+      // nhận ra "thiết bị lạ" và báo cho quản lý khi cần.
+      final thietBiId = await AppSession.layThietBiId();
       final res = await Supabase.instance.client.rpc(
         'login_staff',
-        params: {'p_sdt': _sdtCtl.text.trim(), 'p_password': _pwCtl.text},
+        params: {
+          'p_sdt': _sdtCtl.text.trim(),
+          'p_password': _pwCtl.text,
+          'p_thietbi_id': thietBiId,
+          'p_ten_thietbi': AppSession.tenLoaiThietBi(),
+        },
       );
       if (!mounted) return;
 
@@ -107,7 +115,14 @@ class _LoginPageState extends State<LoginPage> {
 
       _fails = 0;
       AppSession.sdt = _sdtCtl.text.trim();
-      AppSession.password = _pwCtl.text;
+      // Từ đây về sau, phiên làm việc lưu MÃ PHIÊN (token) do server cấp
+      // thay vì lưu mật khẩu thật trong RAM - các RPC khác dùng mã này
+      // thay cho mật khẩu, server tự nhận ra và xác thực bằng token.
+      // Nếu vì lý do nào đó server chưa trả token (vd: chưa cập nhật DB),
+      // vẫn tạm dùng mật khẩu thật để không làm gãy luồng đăng nhập.
+      final token = user['phien_token'];
+      AppSession.password =
+      (token is String && token.isNotEmpty) ? token : _pwCtl.text;
       AppSession.luuSdtGanNhat(AppSession.sdt); // ghi nhớ SĐT cho lần sau
       AppSession.batDauTheoDoiPhien(); // bắt đầu đếm 5 phút không thao tác
 

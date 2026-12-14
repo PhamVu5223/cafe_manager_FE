@@ -1,17 +1,41 @@
 // lib/admin_shift_types_page.dart
 //
-// CÀI ĐẶT HỆ THỐNG (admin): quản lý các CA LÀM của quán - giờ bắt đầu/kết
-// thúc và hệ số lương từng ca (ca_sang/ca_chieu/ca_toi mặc định, có thể thêm
-// ca mới hoặc sửa/xóa). Trước đây phải vào Supabase Table Editor sửa tay.
+// CÀI ĐẶT HỆ THỐNG (admin): quản lý các CA LÀM của quán.
+//  - Giờ mở cửa / đóng cửa: sửa trực tiếp, có hiệu lực ngay (không cần đợi).
+//  - Ca làm (giờ + hệ số, thêm/xóa mềm ca): PHẢI gửi thành "đề xuất" kèm
+//    NGÀY HIỆU LỰC (một thứ Hai, ít nhất 2 tuần sau) - không áp dụng ngay.
+//    Trước khi cho lưu, phải thỏa: các ca còn lại (sau khi áp dụng) phủ kín
+//    từ giờ mở cửa đến giờ đóng cửa, KHÔNG được có khoảng trống; 2 ca liền
+//    nhau được phép đè lên nhau tối đa 30 phút để bàn giao ca (không bắt
+//    buộc phải đè). Khi lưu, hệ thống tự gửi thông báo cho mọi nhân viên/
+//    quản lý biết trước, và một job chạy mỗi ngày sẽ tự áp dụng đúng vào
+//    ngày hiệu lực - nút Lưu chỉ bật được khi mọi điều kiện trên đã thỏa.
 //
-// Lưu ý: sửa giờ/hệ số của một ca đang dùng sẽ ảnh hưởng tới cách tính LƯƠNG
-// DỰ KIẾN của những tuần có ca đó (vì tính theo giờ ca hiện tại), còn lương
-// THỰC TẾ (theo giờ chấm công đã lưu) thì không đổi.
+// Dữ liệu: ad_xem_calam / ad_luu_gio_hoatdong / ad_de_xuat_doi_ca /
+//          ad_huy_dexuat_ca (xem 29_thaydoi_calam.sql).
 import 'package:flutter/material.dart';
 
 import 'app_style.dart';
 import 'AppSession.dart';
 import 'leave_shift_widgets.dart';
+
+/// Một dòng ca làm đang chỉnh sửa trên màn hình (chưa chắc đã lưu).
+class _CaDraft {
+  _CaDraft({
+    required this.maca,
+    required this.batdau,
+    required this.ketthuc,
+    required this.hesoca,
+    this.xoa = false,
+    this.isNew = false,
+  });
+  String maca;
+  TimeOfDay batdau;
+  TimeOfDay ketthuc;
+  double hesoca;
+  bool xoa;
+  final bool isNew;
+}
 
 class AdminShiftTypesPage extends StatefulWidget {
   const AdminShiftTypesPage({super.key});
@@ -23,7 +47,15 @@ class AdminShiftTypesPage extends StatefulWidget {
 class _AdminShiftTypesPageState extends State<AdminShiftTypesPage> {
   bool _loading = true;
   String? _error;
-  List<Map<String, dynamic>> _ds = [];
+  Map<String, dynamic>? _data;
+
+  TimeOfDay _moCua = const TimeOfDay(hour: 6, minute: 0);
+  TimeOfDay _dongCua = const TimeOfDay(hour: 23, minute: 0);
+  late TimeOfDay _moCuaEdit = _moCua;
+  late TimeOfDay _dongCuaEdit = _dongCua;
+
+  final List<_CaDraft> _draft = [];
+  int _newSeq = 0;
 
   @override
   void initState() {
@@ -37,9 +69,25 @@ class _AdminShiftTypesPageState extends State<AdminShiftTypesPage> {
       _error = null;
     });
     try {
-      final res = await callRpc('ad_ds_ca');
+      final res = await callRpc('ad_xem_calam');
       if (!mounted) return;
-      setState(() => _ds = asList(res));
+      final m = Map<String, dynamic>.from(res as Map);
+      final ca = asList(m['ca']);
+      setState(() {
+        _data = m;
+        _moCua = _toTod(m['gio_mo_cua']) ?? _moCua;
+        _dongCua = _toTod(m['gio_dong_cua']) ?? _dongCua;
+        _moCuaEdit = _moCua;
+        _dongCuaEdit = _dongCua;
+        _draft
+          ..clear()
+          ..addAll(ca.map((c) => _CaDraft(
+            maca: '${c['maca']}',
+            batdau: _toTod(c['giobatdau']) ?? const TimeOfDay(hour: 0, minute: 0),
+            ketthuc: _toTod(c['gioketthuc']) ?? const TimeOfDay(hour: 0, minute: 0),
+            hesoca: double.tryParse('${c['hesoca']}') ?? 1,
+          )));
+      });
     } catch (e) {
       if (mounted) setState(() => _error = errText(e));
     } finally {
@@ -47,161 +95,169 @@ class _AdminShiftTypesPageState extends State<AdminShiftTypesPage> {
     }
   }
 
-  // ---------- thêm mới / sửa ----------
-  Future<void> _editDialog({Map<String, dynamic>? existing}) async {
-    final isNew = existing == null;
-    final macaCtl = TextEditingController(text: existing?['maca'] ?? '');
-    final hesocaCtl =
-    TextEditingController(text: '${existing?['hesoca'] ?? '1.00'}');
-    TimeOfDay batdau = _toTod(existing?['giobatdau']) ??
-        const TimeOfDay(hour: 6, minute: 0);
-    TimeOfDay ketthuc = _toTod(existing?['gioketthuc']) ??
-        const TimeOfDay(hour: 12, minute: 0);
-    final formKey = GlobalKey<FormState>();
-
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setD) => AlertDialog(
-          title: Text(isNew ? 'Thêm ca làm' : 'Sửa "${existing['maca']}"'),
-          content: SingleChildScrollView(
-            child: Form(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextFormField(
-                    controller: macaCtl,
-                    enabled: isNew, // không đổi mã ca khi sửa (đang bị tham chiếu)
-                    decoration: const InputDecoration(
-                      labelText: 'Mã ca',
-                      helperText: 'Chữ thường, số, dấu gạch dưới. VD: ca_sang',
-                    ),
-                    validator: (v) {
-                      final s = (v ?? '').trim().toLowerCase();
-                      if (!RegExp(r'^[a-z][a-z0-9_]{1,19}$').hasMatch(s)) {
-                        return 'Mã ca không hợp lệ';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _TimeField(
-                          label: 'Giờ bắt đầu',
-                          value: batdau,
-                          onPick: (t) => setD(() => batdau = t),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _TimeField(
-                          label: 'Giờ kết thúc',
-                          value: ketthuc,
-                          onPick: (t) => setD(() => ketthuc = t),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: hesocaCtl,
-                    keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
-                      labelText: 'Hệ số lương ca',
-                      helperText: 'Tiền ca = số giờ × lương giờ × hệ số này',
-                    ),
-                    validator: (v) {
-                      final x = num.tryParse((v ?? '').trim());
-                      return (x == null || x <= 0) ? 'Hệ số phải lớn hơn 0' : null;
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Hủy')),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: AppStyle.primary),
-              onPressed: () {
-                if (!formKey.currentState!.validate()) return;
-                if (_todToMinutes(batdau) >= _todToMinutes(ketthuc)) {
-                  showMsg(ctx,
-                      'Giờ bắt đầu phải trước giờ kết thúc (chưa hỗ trợ ca qua đêm)');
-                  return;
-                }
-                Navigator.pop(ctx, true);
-              },
-              child: const Text('Lưu'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (ok != true || !mounted) return;
-
-    try {
-      await callRpc('ad_luu_ca', {
-        'p_maca': macaCtl.text.trim().toLowerCase(),
-        'p_giobatdau': _todToHms(batdau),
-        'p_gioketthuc': _todToHms(ketthuc),
-        'p_hesoca': num.parse(hesocaCtl.text.trim()),
-      });
-      if (!mounted) return;
-      showMsg(context, isNew ? 'Đã thêm ca làm' : 'Đã lưu thay đổi');
-      await _load();
-    } catch (e) {
-      if (mounted) showMsg(context, errText(e));
-    }
-  }
-
-  Future<void> _delete(Map<String, dynamic> c) async {
-    if (c['da_dung'] == true) {
-      showMsg(context,
-          'Ca này đã từng được đăng ký, không thể xóa (giữ lại lịch sử lịch làm/lương).');
-      return;
-    }
-    final sure = await confirmDialog(context,
-        title: 'Xóa ca "${c['maca']}"?',
-        message: 'Ca chưa từng có ai đăng ký nên xóa được an toàn.',
-        okText: 'Xóa',
-        danger: true);
-    if (!sure) return;
-    try {
-      await callRpc('ad_xoa_ca', {'p_maca': c['maca']});
-      if (!mounted) return;
-      showMsg(context, 'Đã xóa ca "${c['maca']}"');
-      await _load();
-    } catch (e) {
-      if (mounted) showMsg(context, errText(e));
-    }
-  }
+  bool get _coDeXuat => _data?['dexuat'] != null;
 
   // ---------- tiện ích giờ ----------
   TimeOfDay? _toTod(dynamic v) {
     if (v == null) return null;
-    final s = '$v';
-    final p = s.split(':');
+    final p = '$v'.split(':');
     if (p.length < 2) return null;
     return TimeOfDay(hour: int.parse(p[0]), minute: int.parse(p[1]));
   }
 
-  int _todToMinutes(TimeOfDay t) => t.hour * 60 + t.minute;
-
-  String _todToHms(TimeOfDay t) =>
-      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:00';
-
+  int _mins(TimeOfDay t) => t.hour * 60 + t.minute;
   String _hm(TimeOfDay t) =>
       '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+  String _hms(TimeOfDay t) => '${_hm(t)}:00';
 
-  String _hmFromDb(dynamic v) => hm(v);
+  DateTime _mondayThisWeek() {
+    final n = DateTime.now();
+    final today = DateTime(n.year, n.month, n.day);
+    return today.subtract(Duration(days: today.weekday - 1));
+  }
+
+  // ---------- kiểm tra giống phía server (để bật/tắt nút Lưu ngay trên màn hình) ----------
+  String? _validate() {
+    final active = _draft.where((r) => !r.xoa).toList()
+      ..sort((a, b) => _mins(a.batdau).compareTo(_mins(b.batdau)));
+    if (active.isEmpty) return 'Phải còn lại ít nhất 1 ca làm.';
+
+    for (final r in active) {
+      if (!RegExp(r'^[a-z][a-z0-9_]{1,19}$').hasMatch(r.maca)) {
+        return 'Mã ca "${r.maca}" không hợp lệ (chữ thường, số, gạch dưới).';
+      }
+      if (_mins(r.batdau) >= _mins(r.ketthuc)) {
+        return 'Ca "${r.maca}": giờ bắt đầu phải trước giờ kết thúc.';
+      }
+      if (r.hesoca <= 0) return 'Ca "${r.maca}": hệ số phải lớn hơn 0.';
+    }
+    for (var i = 1; i < active.length; i++) {
+      if (_mins(active[i].batdau) == _mins(active[i - 1].batdau)) {
+        return 'Có 2 ca cùng bắt đầu một giờ (${_hm(active[i].batdau)}).';
+      }
+    }
+    if (_mins(active.first.batdau) != _mins(_moCua)) {
+      return 'Ca đầu tiên ("${active.first.maca}") phải bắt đầu đúng giờ mở cửa (${_hm(_moCua)}).';
+    }
+    for (var i = 1; i < active.length; i++) {
+      final prev = active[i - 1], cur = active[i];
+      if (_mins(cur.batdau) > _mins(prev.ketthuc)) {
+        return 'Có khoảng trống giữa ca "${prev.maca}" và ca "${cur.maca}".';
+      }
+      if (_mins(prev.ketthuc) - _mins(cur.batdau) > 30) {
+        return 'Ca "${prev.maca}" và ca "${cur.maca}" đè lên nhau quá 30 phút (chỉ cho tối đa 30 phút để bàn giao).';
+      }
+    }
+    if (_mins(active.last.ketthuc) != _mins(_dongCua)) {
+      return 'Ca cuối ("${active.last.maca}") phải kết thúc đúng giờ đóng cửa (${_hm(_dongCua)}).';
+    }
+    return null;
+  }
+
+  // ---------- hành động ----------
+  void _addRow() {
+    setState(() {
+      _draft.add(_CaDraft(
+        maca: 'ca_moi_${++_newSeq}',
+        batdau: _dongCua,
+        ketthuc: _dongCua,
+        hesoca: 1,
+        isNew: true,
+      ));
+    });
+  }
+
+  void _removeOrToggle(_CaDraft r) {
+    setState(() {
+      if (r.isNew) {
+        _draft.remove(r);
+      } else {
+        r.xoa = !r.xoa;
+      }
+    });
+  }
+
+  Future<void> _pickTime(_CaDraft r, {required bool isStart}) async {
+    final picked =
+    await showTimePicker(context: context, initialTime: isStart ? r.batdau : r.ketthuc);
+    if (picked == null) return;
+    setState(() => isStart ? r.batdau = picked : r.ketthuc = picked);
+  }
+
+  Future<void> _saveDeXuat() async {
+    final loi = _validate();
+    if (loi != null) {
+      showMsg(context, loi);
+      return;
+    }
+    final minDate = _mondayThisWeek().add(const Duration(days: 14));
+    final chosen = await showDatePicker(
+      context: context,
+      initialDate: minDate,
+      firstDate: minDate,
+      lastDate: minDate.add(const Duration(days: 365)),
+      selectableDayPredicate: (d) => d.weekday == DateTime.monday,
+      helpText: 'Chọn thứ Hai áp dụng (phải sau cả tuần sau)',
+    );
+    if (chosen == null || !mounted) return;
+
+    final payload = _draft
+        .map((r) => r.xoa
+        ? {'maca': r.maca, 'xoa': true}
+        : {
+      'maca': r.maca,
+      'xoa': false,
+      'giobatdau': _hms(r.batdau),
+      'gioketthuc': _hms(r.ketthuc),
+      'hesoca': r.hesoca,
+    })
+        .toList();
+
+    try {
+      await callRpc('ad_de_xuat_doi_ca', {
+        'p_thaydoi': payload,
+        'p_hieuluc_tu':
+        '${chosen.year.toString().padLeft(4, '0')}-${chosen.month.toString().padLeft(2, '0')}-${chosen.day.toString().padLeft(2, '0')}',
+      });
+      if (!mounted) return;
+      showMsg(context,
+          'Đã lưu đề xuất, áp dụng từ thứ Hai ${chosen.day}/${chosen.month}/${chosen.year}. Đã báo cho nhân viên.');
+      await _load();
+    } catch (e) {
+      if (mounted) showMsg(context, errText(e));
+    }
+  }
+
+  Future<void> _huyDeXuat() async {
+    final sure = await confirmDialog(context,
+        title: 'Hủy đề xuất?',
+        message: 'Bỏ toàn bộ thay đổi ca làm đang chờ áp dụng.',
+        okText: 'Hủy đề xuất',
+        danger: true);
+    if (!sure) return;
+    try {
+      await callRpc('ad_huy_dexuat_ca');
+      if (!mounted) return;
+      showMsg(context, 'Đã hủy đề xuất.');
+      await _load();
+    } catch (e) {
+      if (mounted) showMsg(context, errText(e));
+    }
+  }
+
+  Future<void> _saveGioHoatDong() async {
+    try {
+      await callRpc('ad_luu_gio_hoatdong', {
+        'p_mo': _hms(_moCuaEdit),
+        'p_dong': _hms(_dongCuaEdit),
+      });
+      if (!mounted) return;
+      showMsg(context, 'Đã lưu giờ hoạt động.');
+      await _load();
+    } catch (e) {
+      if (mounted) showMsg(context, errText(e));
+    }
+  }
 
   // ---------- giao diện ----------
   @override
@@ -222,97 +278,251 @@ class _AdminShiftTypesPageState extends State<AdminShiftTypesPage> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: AppStyle.primary,
-        onPressed: () => _editDialog(),
+        onPressed: _addRow,
         icon: const Icon(Icons.add),
         label: const Text('Thêm ca'),
       ),
-      body: _body(),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          ? ErrorView(_error!, _load)
+          : _body(),
     );
   }
 
   Widget _body() {
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_error != null) return ErrorView(_error!, _load);
-    if (_ds.isEmpty) return const EmptyNote('Chưa có ca làm nào.');
-
+    final loi = _validate();
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
         children: [
-          const InfoBanner(
-              'Sửa giờ/hệ số của ca đang dùng sẽ ảnh hưởng tới lương DỰ KIẾN của '
-                  'các tuần có ca đó; lương THỰC TẾ (đã chấm công) thì không đổi. '
-                  'Chỉ xóa được ca chưa từng ai đăng ký.'),
+          if (_coDeXuat) _deXuatBanner(),
+          _gioHoatDongCard(),
           const SizedBox(height: 10),
-          for (final c in _ds) _row(c),
+          const InfoBanner(
+              'Sửa ca KHÔNG áp dụng ngay: chọn ngày hiệu lực là một thứ Hai, phải '
+                  'SAU CẢ TUẦN SAU (vì tuần sau nhân sự đã đăng ký lịch làm theo ca cũ '
+                  'rồi, đổi sớm hơn sẽ xáo trộn lịch đó) rồi lưu thành đề xuất, nhân '
+                  'viên sẽ được báo trước. '
+                  'Các ca còn lại phải phủ kín từ giờ mở đến giờ đóng cửa, không được '
+                  'có khoảng trống; 2 ca liền nhau được đè lên nhau tối đa 30 phút.'),
+          const SizedBox(height: 10),
+          for (final r in _draft) _row(r),
+          const SizedBox(height: 10),
+          if (loi != null)
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFEBEE),
+                borderRadius: BorderRadius.circular(AppStyle.radius),
+                border: Border.all(color: AppStyle.danger),
+              ),
+              child: Text(loi, style: const TextStyle(color: AppStyle.danger, fontSize: 13)),
+            ),
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+                backgroundColor: AppStyle.primary, minimumSize: const Size(0, 48)),
+            onPressed: loi == null ? _saveDeXuat : null,
+            icon: const Icon(Icons.event_available),
+            label: Text(_coDeXuat
+                ? 'Lưu đề xuất (thay thế đề xuất đang chờ)'
+                : 'Lưu thành đề xuất & chọn ngày áp dụng'),
+          ),
         ],
       ),
     );
   }
 
-  Widget _row(Map<String, dynamic> c) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(AppStyle.radius),
-      child: InkWell(
+  Widget _deXuatBanner() {
+    final dx = Map<String, dynamic>.from(_data!['dexuat'] as Map);
+    final items = asList(dx['items']);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF3E0),
         borderRadius: BorderRadius.circular(AppStyle.radius),
-        onTap: () => _editDialog(existing: c),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
+        border: Border.all(color: kAmber),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
+              const Icon(Icons.schedule, size: 18, color: kAmber),
+              const SizedBox(width: 6),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text('${c['maca']}',
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 15,
-                                color: AppStyle.ink)),
-                        if (c['da_dung'] == true) ...[
-                          const SizedBox(width: 8),
-                          const StatusChip('Đang dùng', kAmber),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                        '${_hmFromDb(c['giobatdau'])}–${_hmFromDb(c['gioketthuc'])} '
-                            '· hệ số x${c['hesoca']}',
-                        style: const TextStyle(fontSize: 13, color: AppStyle.soft)),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: 'Xóa',
-                icon: const Icon(Icons.delete_outline),
-                color:
-                c['da_dung'] == true ? AppStyle.soft.withAlpha(120) : AppStyle.danger,
-                onPressed: () => _delete(c),
+                child: Text('Đang chờ áp dụng từ thứ Hai ${dm('${dx['hieuluc_tu']}')}',
+                    style: const TextStyle(fontWeight: FontWeight.w700, color: AppStyle.ink)),
               ),
             ],
           ),
+          const SizedBox(height: 6),
+          for (final it in items)
+            Text(
+              it['xoa'] == true
+                  ? '• Ngừng dùng ca "${it['maca']}"'
+                  : '• ${it['maca']}: ${hm(it['giobatdau'])}-${hm(it['gioketthuc'])} · hệ số x${it['hesoca']}',
+              style: const TextStyle(fontSize: 13, color: AppStyle.ink),
+            ),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(foregroundColor: AppStyle.danger),
+            onPressed: _huyDeXuat,
+            child: const Text('Hủy đề xuất'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _gioHoatDongCard() {
+    final changed = _moCuaEdit != _moCua || _dongCuaEdit != _dongCua;
+    return CardBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Giờ hoạt động của quán',
+              style: TextStyle(fontWeight: FontWeight.w700, color: AppStyle.primary)),
+          const SizedBox(height: 2),
+          Text(
+            _coDeXuat
+                ? 'Đang có đề xuất ca chờ áp dụng nên chưa đổi giờ hoạt động được.'
+                : 'Áp dụng ngay. Các ca làm phải phủ kín đúng khoảng này.',
+            style: const TextStyle(fontSize: 12, color: AppStyle.soft),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _TimeField(
+                  label: 'Mở cửa',
+                  value: _moCuaEdit,
+                  enabled: !_coDeXuat,
+                  onPick: (t) => setState(() => _moCuaEdit = t),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _TimeField(
+                  label: 'Đóng cửa',
+                  value: _dongCuaEdit,
+                  enabled: !_coDeXuat,
+                  onPick: (t) => setState(() => _dongCuaEdit = t),
+                ),
+              ),
+            ],
+          ),
+          if (changed && !_coDeXuat) ...[
+            const SizedBox(height: 10),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: AppStyle.primary),
+              onPressed: _saveGioHoatDong,
+              child: const Text('Lưu giờ hoạt động'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _row(_CaDraft r) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: r.xoa ? const Color(0xFFF5F5F5) : Colors.white,
+        borderRadius: BorderRadius.circular(AppStyle.radius),
+        border: Border.all(color: r.isNew ? AppStyle.primary : AppStyle.line),
+      ),
+      child: Opacity(
+        opacity: r.xoa ? 0.5 : 1,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: r.isNew
+                      ? TextFormField(
+                    initialValue: r.maca,
+                    decoration: const InputDecoration(
+                        labelText: 'Mã ca', helperText: 'VD: ca_dem'),
+                    onChanged: (v) => r.maca = v.trim().toLowerCase(),
+                  )
+                      : Row(
+                    children: [
+                      Text(r.maca,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                              decoration: null)),
+                      if (r.xoa) ...[
+                        const SizedBox(width: 8),
+                        const Text('(sẽ ngừng dùng)',
+                            style: TextStyle(fontSize: 12, color: AppStyle.danger)),
+                      ],
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: r.isNew ? 'Bỏ ca mới này' : (r.xoa ? 'Phục hồi' : 'Ngừng dùng'),
+                  icon: Icon(r.isNew
+                      ? Icons.close
+                      : (r.xoa ? Icons.undo : Icons.delete_outline)),
+                  color: r.xoa ? AppStyle.primary : AppStyle.danger,
+                  onPressed: () => setState(() => _removeOrToggle(r)),
+                ),
+              ],
+            ),
+            if (!r.xoa) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _TimeField(
+                      label: 'Bắt đầu',
+                      value: r.batdau,
+                      onPick: (t) => setState(() => r.batdau = t),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _TimeField(
+                      label: 'Kết thúc',
+                      value: r.ketthuc,
+                      onPick: (t) => setState(() => r.ketthuc = t),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 84,
+                    child: TextFormField(
+                      initialValue: '${r.hesoca}',
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(labelText: 'Hệ số'),
+                      onChanged: (v) =>
+                          setState(() => r.hesoca = double.tryParse(v.trim()) ?? r.hesoca),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
         ),
       ),
-    ).paddedBottom();
+    );
   }
-}
-
-/// Thêm khoảng cách dưới mỗi hàng (tránh lặp SizedBox khắp nơi).
-extension on Widget {
-  Widget paddedBottom() => Padding(
-      padding: const EdgeInsets.only(bottom: 10), child: this);
 }
 
 class _TimeField extends StatelessWidget {
   const _TimeField(
-      {required this.label, required this.value, required this.onPick});
+      {required this.label, required this.value, required this.onPick, this.enabled = true});
   final String label;
   final TimeOfDay value;
+  final bool enabled;
   final void Function(TimeOfDay) onPick;
 
   String _text(TimeOfDay t) =>
@@ -321,14 +531,16 @@ class _TimeField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: () async {
+      onTap: !enabled
+          ? null
+          : () async {
         final picked = await showTimePicker(context: context, initialTime: value);
         if (picked != null) onPick(picked);
       },
       child: InputDecorator(
-        decoration: InputDecoration(labelText: label),
+        decoration: InputDecoration(labelText: label, enabled: enabled),
         child: Text(_text(value),
-            style: const TextStyle(fontSize: 16, color: AppStyle.ink)),
+            style: TextStyle(fontSize: 16, color: enabled ? AppStyle.ink : AppStyle.soft)),
       ),
     );
   }

@@ -30,6 +30,15 @@ class _LoginPageState extends State<LoginPage> {
   String _failPhone = '';
 
   @override
+  void initState() {
+    super.initState();
+    // Tự điền số điện thoại đăng nhập gần nhất (nếu có), cho tiện lần sau.
+    AppSession.docSdtGanNhat().then((sdt) {
+      if (mounted && sdt.isNotEmpty) setState(() => _sdtCtl.text = sdt);
+    });
+  }
+
+  @override
   void dispose() {
     _sdtCtl.dispose();
     _pwCtl.dispose();
@@ -99,6 +108,8 @@ class _LoginPageState extends State<LoginPage> {
       _fails = 0;
       AppSession.sdt = _sdtCtl.text.trim();
       AppSession.password = _pwCtl.text;
+      AppSession.luuSdtGanNhat(AppSession.sdt); // ghi nhớ SĐT cho lần sau
+      AppSession.batDauTheoDoiPhien(); // bắt đầu đếm 5 phút không thao tác
 
       // Mật khẩu tạm do admin cấp: bắt buộc đổi trước khi vào app
       final mustChange = user['phaidoimk'] == true && !disabled;
@@ -113,22 +124,6 @@ class _LoginPageState extends State<LoginPage> {
       if (mounted) setState(() => _error = 'Lỗi kết nối: $e');
     } finally {
       if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  // ===== XÓA hàm này và đoạn "Xem thử" bên dưới trước khi nộp bài =====
-  void _demo(String role) {
-    final user = <String, dynamic>{
-      'manhansu': 0,
-      'tennhansu': 'Tài khoản thử',
-      'vaitro': role,
-    };
-    final next = _menuFor(role, user);
-    if (next != null) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => next),
-      );
     }
   }
 
@@ -281,22 +276,6 @@ class _LoginPageState extends State<LoginPage> {
                                 ),
                               ),
                             ),
-                          ),
-                          // ===== XÓA đoạn "Xem thử" này trước khi nộp bài =====
-                          const SizedBox(height: 12),
-                          Wrap(
-                            alignment: WrapAlignment.center,
-                            spacing: 8,
-                            children: [
-                              OutlinedButton(
-                                onPressed: () => _demo('quan_ly'),
-                                child: const Text('Xem thử Quản lý'),
-                              ),
-                              OutlinedButton(
-                                onPressed: () => _demo('nhan_vien'),
-                                child: const Text('Xem thử Nhân viên'),
-                              ),
-                            ],
                           ),
                         ],
                       ),

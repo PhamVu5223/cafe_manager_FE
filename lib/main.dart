@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app_style.dart';
+import 'AppSession.dart';
 import 'login_page.dart';
 
 Future<void> main() async {
@@ -12,6 +13,15 @@ Future<void> main() async {
     publishableKey: 'sb_publishable_WQESTfsjp8hj1d020--OfQ_s1VeX6eF',
   );
 
+  // Khi hết phiên (5 phút không thao tác), AppSession gọi hàm này để đưa
+  // người dùng về lại màn hình đăng nhập.
+  AppSession.onHetPhien = () {
+    AppSession.navigatorKey.currentState?.pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginPage()),
+          (_) => false,
+    );
+  };
+
   runApp(const MyApp());
 }
 
@@ -21,11 +31,19 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: AppSession.navigatorKey,
       title: 'Cafe Manager',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
         colorSchemeSeed: AppStyle.primary,
+      ),
+      // Bọc toàn bộ app để bắt sự kiện chạm màn hình ở bất kỳ đâu, dùng để
+      // "hoãn" đồng hồ tự đăng xuất sau 5 phút không thao tác.
+      builder: (context, child) => Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) => AppSession.baoCoHoatDong(),
+        child: child!,
       ),
       home: const LoginPage(),
     );

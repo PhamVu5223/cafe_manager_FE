@@ -75,7 +75,6 @@ class _ForgotDialogState extends State<_ForgotDialog> {
   final _phoneForm = GlobalKey<FormState>();
   final _codeForm = GlobalKey<FormState>();
   late final TextEditingController _sdtCtl;
-  final _noteCtl = TextEditingController();
   final _codeCtl = TextEditingController();
   final _pwCtl = TextEditingController();
   final _pw2Ctl = TextEditingController();
@@ -100,7 +99,6 @@ class _ForgotDialogState extends State<_ForgotDialog> {
   void dispose() {
     _timer?.cancel();
     _sdtCtl.dispose();
-    _noteCtl.dispose();
     _codeCtl.dispose();
     _pwCtl.dispose();
     _pw2Ctl.dispose();
@@ -131,7 +129,6 @@ class _ForgotDialogState extends State<_ForgotDialog> {
       final r = Map<String, dynamic>.from(await Supabase.instance.client
           .rpc('quenmk_bat_dau', params: {
         'p_sdt': _sdtCtl.text.trim(),
-        'p_ghichu': _noteCtl.text.trim(),
       }) as Map);
       if (!mounted) return;
       if (r['kieu'] == 'email') {
@@ -249,17 +246,6 @@ class _ForgotDialogState extends State<_ForgotDialog> {
                   RegExp(r'^[0-9]{10,11}$').hasMatch((v ?? '').trim())
                       ? null
                       : 'Số điện thoại gồm 10 hoặc 11 chữ số',
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _noteCtl,
-                  maxLength: 200,
-                  minLines: 1,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Ghi chú cho admin (chỉ dùng nếu chưa có email)',
-                    border: OutlineInputBorder(),
-                  ),
                 ),
                 if (_error != null)
                   Text(_error!, style: const TextStyle(color: AppStyle.danger)),

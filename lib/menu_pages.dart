@@ -57,14 +57,7 @@ class _MenuShell extends StatelessWidget {
           IconButton(
             tooltip: 'Đăng xuất',
             icon: const Icon(Icons.logout),
-            onPressed: () {
-              AppSession.clear();
-              Navigator.pushAndRemoveUntil(
-                context,
-                MaterialPageRoute(builder: (_) => const LoginPage()),
-                    (_) => false,
-              );
-            },
+            onPressed: () => _hoiDangXuat(context),
           ),
         ],
       ),
@@ -93,6 +86,38 @@ class _MenuShell extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Hỏi xác nhận trước khi đăng xuất, đề phòng chạm nhầm nút.
+Future<void> _hoiDangXuat(BuildContext context) async {
+  final dongY = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      icon: const Icon(Icons.logout, color: AppStyle.primary, size: 36),
+      title: const Text('Đăng xuất'),
+      content: const Text('Bạn có chắc muốn đăng xuất không?',
+          textAlign: TextAlign.center),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Hủy'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppStyle.primary),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Đăng xuất'),
+        ),
+      ],
+    ),
+  );
+  if (dongY == true && context.mounted) {
+    AppSession.clear();
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginPage()),
+          (_) => false,
     );
   }
 }

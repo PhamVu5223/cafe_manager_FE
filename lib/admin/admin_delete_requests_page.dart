@@ -1,12 +1,9 @@
-// lib/admin_delete_requests_page.dart
 import 'package:flutter/material.dart';
 
-import 'app_style.dart';
-import 'AppSession.dart';
-import 'leave_shift_widgets.dart';
-
-/// Admin: xử lý yêu cầu xóa tài khoản nhân viên do quản lý gửi.
-/// Bấm thông báo "Yêu cầu xóa tài khoản" sẽ mở thẳng trang này.
+import '../for_all/app_style.dart';
+import '../for_all/AppSession.dart';
+import 'disable_dialog.dart';
+import '../for_all/leave_shift_widgets.dart';
 class AdminDeleteRequestsPage extends StatefulWidget {
   const AdminDeleteRequestsPage({super.key});
 

@@ -1,13 +1,10 @@
 // lib/leave_shift_page.dart
 import 'package:flutter/material.dart';
 
-import 'app_style.dart';
-import 'AppSession.dart';
-import 'leave_shift_widgets.dart';
+import '../for_all/app_style.dart';
+import '../for_all/AppSession.dart';
+import '../for_all/leave_shift_widgets.dart';
 
-/// Nhân viên: xin nghỉ phép và pass ca.
-/// - Nghỉ phép: từ 3 ngày liên tiếp, không nằm trong tuần sau. Quản lý duyệt.
-/// - Pass ca: chỉ ca ĐÃ CHỐT và CHƯA BẮT ĐẦU. Người nhận đồng ý thì lịch tự chuyển sang họ.
 class LeaveShiftPage extends StatelessWidget {
   /// initialTab: 0 = Nghỉ phép, 1 = Pass ca (dùng khi mở từ thông báo).
   const LeaveShiftPage({super.key, this.initialTab = 0});

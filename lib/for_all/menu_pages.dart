@@ -1,29 +1,28 @@
 import 'package:flutter/material.dart';
 
-import 'admin_accounts_page.dart';
-import 'admin_delete_requests_page.dart';
-import 'admin_password_requests_page.dart';
-import 'admin_shift_types_page.dart';
+import '../admin/admin_accounts_page.dart';
+import '../admin/admin_delete_requests_page.dart';
+import '../admin/admin_password_requests_page.dart';
+import '../admin/admin_phanloai_page.dart';
+import '../admin/admin_shift_types_page.dart';
 import 'app_style.dart';
-import 'leave_shift_page.dart';
-import 'leave_shift_widgets.dart'; // confirmDialog() - hỏi xác nhận trước khi đăng xuất
+import '../nhan_vien/leave_shift_page.dart';
+import 'leave_shift_widgets.dart';
 import 'login_page.dart';
-import 'manager_leave_page.dart';
+import '../quan_ly/manager_leave_page.dart';
 import 'notification_bell.dart';
-import 'payroll_page.dart';
-import 'payslip_page.dart';
+import '../quan_ly_va_admin/payroll_page.dart';
+import '../nhan_vien/payslip_page.dart';
 import 'profile_page.dart';
-import 'schedule_page.dart';
-import 'send_notification_page.dart';
+import '../nhan_vien/schedule_page.dart';
+import '../quan_ly_va_admin/send_notification_page.dart';
 import 'AppSession.dart';
-import 'shift_assign_page.dart';
-import 'shift_register_page.dart';
-import 'staff_list_page.dart';
-import 'thongke_page.dart';
+import '../quan_ly/shift_assign_page.dart';
+import '../nhan_vien/shift_register_page.dart';
+import '../quan_ly_va_admin/staff_list_page.dart';
+import '../quan_ly_va_admin/thongke_page.dart';
 
-/// Tăng giá trị này để menu vẽ lại lời chào (sau khi sửa tên ở Thông tin cá nhân).
 final _profileRev = ValueNotifier<int>(0);
-
 class MenuItem {
   final IconData icon;
   final String label;
@@ -377,6 +376,14 @@ class AdminMenu extends StatelessWidget {
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const StaffListPage()),
+          ),
+        ),
+        MenuItem(
+          Icons.badge_outlined,
+          'Cài đặt vai trò',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const AdminPhanLoaiPage()),
           ),
         ),
         MenuItem(

@@ -1,17 +1,6 @@
-// lib/disable_dialog.dart
-//
-// HỘP THOẠI CHỌN THỜI ĐIỂM VÔ HIỆU HÓA TÀI KHOẢN (xóa mềm có hẹn giờ)
-// Dùng ở 2 nơi: admin vô hiệu hóa trực tiếp (admin_accounts_page.dart) và
-// admin đồng ý yêu cầu xóa của quản lý (admin_delete_requests_page.dart).
-// Admin chọn một trong 3 cách:
-//   1) Ngay lập tức                       -> ngayCuoi = null
-//   2) Hết tuần làm việc này (Chủ nhật)   -> ngayCuoi = Chủ nhật của tuần này
-//   3) Chọn ngày làm việc cuối cùng bất kỳ (trong 90 ngày tới)
-// "Ngày làm việc cuối cùng" = hết ngày đó nhân sự vẫn làm bình thường; từ 00:00 hôm sau
-// tài khoản tự vô hiệu hóa (server xử lý, xem 20_hen_vo_hieu.sql).
 import 'package:flutter/material.dart';
 
-import 'app_style.dart';
+import '../for_all/app_style.dart';
 
 /// Kết quả chọn. ngayCuoi = null nghĩa là vô hiệu hóa ngay lập tức.
 class DisableChoice {

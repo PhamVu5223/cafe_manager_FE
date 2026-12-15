@@ -1,19 +1,10 @@
-// lib/admin_accounts_page.dart
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'app_style.dart';
-import 'AppSession.dart';
+import '../for_all/app_style.dart';
+import '../for_all/AppSession.dart';
 import 'disable_dialog.dart';
 
-/// Admin: Nhân sự - gộp 2 chức năng cũ "Quản lý tài khoản" và "Danh sách
-/// nhân sự" làm 1 trang: xem danh sách + tìm kiếm + xem chi tiết, kèm các
-/// thao tác quản lý (thêm, đổi vai trò, vô hiệu hóa / kích hoạt lại).
-/// Admin không tự ý đặt lại mật khẩu; chỉ cấp khi có yêu cầu (trang Yêu
-/// cầu mật khẩu).
-/// Hệ thống chỉ có DUY NHẤT 1 admin: không đổi vai trò của tài khoản admin
-/// (kể cả chính mình) qua trang này, và khi đổi vai trò cho người khác
-/// cũng không có lựa chọn "Admin" - chỉ đổi qua lại giữa Nhân viên/Quản lý.
 class AdminAccountsPage extends StatefulWidget {
   const AdminAccountsPage({super.key});
 
@@ -31,6 +22,22 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
   // admin qua màn hình này.
   static const _roles = ['quan_ly', 'nhan_vien'];
   static const _defaultPw = '123456';
+
+  // Danh sách vai trò (công việc, do admin tự đặt - Trưởng ca, Thử việc...)
+  // ở trang "Cài đặt vai trò", tải 1 lần khi cần mở hộp thoại đổi vai trò
+  // - KHÔNG phải vai trò hệ thống (phân quyền, cố định, đổi mục bên trên).
+  List<Map<String, dynamic>>? _dsPhanLoai;
+  Future<List<Map<String, dynamic>>> _layDsPhanLoai() async {
+    if (_dsPhanLoai != null) return _dsPhanLoai!;
+    final res = await Supabase.instance.client.rpc(
+      'ad_ds_phanloai',
+      params: {'p_sdt': AppSession.sdt, 'p_password': AppSession.password},
+    );
+    _dsPhanLoai = (res as List)
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+    return _dsPhanLoai!;
+  }
 
   @override
   void initState() {
@@ -100,7 +107,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
     final picked = await showDialog<String>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: Text('Đổi vai trò: ${n['tennhansu']}'),
+        title: Text('Đổi vai trò hệ thống: ${n['tennhansu']}'),
         children: [
           for (final r in _roles)
             SimpleDialogOption(
@@ -125,7 +132,75 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
     await _call(
       'ad_doi_vaitro',
       {'p_manhansu': n['manhansu'], 'p_vaitro': picked},
-      'Đã đổi vai trò thành ${_roleName(picked)}',
+      'Đã đổi vai trò hệ thống thành ${_roleName(picked)}',
+    );
+  }
+
+  /// Đổi vai trò (công việc, do admin tự đặt ở trang "Cài đặt vai trò":
+  /// Trưởng ca, Thử việc...) - khác với vai trò HỆ THỐNG ở trên (dùng để
+  /// phân quyền, cố định admin/quản lý/nhân viên). Gán vai trò có phụ cấp
+  /// sẽ tự đặt lại phụ cấp của người này theo đúng vai trò (ad_gan_phanloai).
+  Future<void> _changePhanLoai(Map<String, dynamic> n) async {
+    List<Map<String, dynamic>> ds;
+    try {
+      ds = await _layDsPhanLoai();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(errText(e))));
+      }
+      return;
+    }
+    if (!mounted) return;
+
+    final picked = await showDialog<Object?>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text('Đổi vai trò: ${n['tennhansu']}'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, const Object()), // đánh dấu "bỏ phân loại"
+            child: Row(
+              children: [
+                Icon(
+                  n['maphanloai'] == null
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_off,
+                  color: AppStyle.primary,
+                ),
+                const SizedBox(width: 10),
+                const Text('Không có'),
+              ],
+            ),
+          ),
+          for (final p in ds)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, p['maphanloai']),
+              child: Row(
+                children: [
+                  Icon(
+                    n['maphanloai'] == p['maphanloai']
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_off,
+                    color: AppStyle.primary,
+                  ),
+                  const SizedBox(width: 10),
+                  Text('${p['ten']}'),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    if (picked == null) return; // bấm ra ngoài, không chọn gì
+    final maMoi = picked is int ? picked : null; // Object() nghĩa là "bỏ phân loại"
+    if (maMoi == n['maphanloai']) return;
+    await _call(
+      'ad_gan_phanloai',
+      {'p_manhansu': n['manhansu'], 'p_maphanloai': maMoi},
+      maMoi == null
+          ? 'Đã bỏ vai trò của ${n['tennhansu']}'
+          : 'Đã đổi vai trò cho ${n['tennhansu']}',
     );
   }
 
@@ -314,7 +389,9 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
                       color: AppStyle.primary)),
               const SizedBox(height: 8),
               row('Mã nhân sự', '${n['manhansu']}'),
-              row('Vai trò', _roleName(n['vaitro'] as String?)),
+              row('Vai trò hệ thống', _roleName(n['vaitro'] as String?)),
+              if (n['ten_phanloai'] != null)
+                row('Vai trò', '${n['ten_phanloai']}'),
               row('Giới tính', '${n['gioitinh'] ?? '-'}'),
               row('Số điện thoại', '${n['sdt']}'),
               if (n['vaitro'] != 'admin') ...[
@@ -489,13 +566,17 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
                         const Icon(Icons.more_vert, color: AppStyle.soft),
                         onSelected: (v) {
                           if (v == 'role') _changeRole(n);
+                          if (v == 'phanloai') _changePhanLoai(n);
                           if (v == 'disable') _disable(n);
                           if (v == 'activate') _activate(n);
                           if (v == 'cancel_hen') _cancelSchedule(n);
                         },
                         itemBuilder: (_) => [
                           const PopupMenuItem(
-                              value: 'role', child: Text('Đổi vai trò')),
+                              value: 'role', child: Text('Đổi vai trò hệ thống')),
+                          const PopupMenuItem(
+                              value: 'phanloai',
+                              child: Text('Đổi vai trò')),
                           if (off)
                             const PopupMenuItem(
                                 value: 'activate',

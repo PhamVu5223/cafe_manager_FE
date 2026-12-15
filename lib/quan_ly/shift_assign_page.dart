@@ -1,20 +1,10 @@
-// lib/shift_assign_page.dart
-//
-// TRANG "PHÂN CÔNG CA" DÀNH CHO QUẢN LÝ
-// Ý nghĩa: quản lý xem lịch làm TUẦN SAU mà nhân viên đã đăng ký, tự thêm/bỏ người
-// vào từng ca, xử lý các yêu cầu chỉnh sửa lịch, rồi bấm "Chốt lịch".
-//   - Ca "dự kiến"  (da_dang_ky): nhân viên tự đăng ký, quản lý chưa chốt  -> chip màu cam.
-//   - Ca "đã chốt"  (da_chot)   : đã được chốt, nhân viên không tự sửa nữa -> chip màu xanh.
-// Sau khi chốt, nhân viên được thông báo và chỉ còn cách Pass ca hoặc nhờ quản lý.
-//
-// Dữ liệu lấy từ các hàm RPC trong 16_phan_cong_ca.sql:
-//   ql_lich_tuan_sau, ql_gan_ca, ql_bo_ca, ql_chot_lich, ql_xuly_yeucau_sua.
 import 'package:flutter/material.dart';
 
-import 'app_style.dart';
-import 'AppSession.dart';
-import 'leave_shift_widgets.dart';
-import 'week_grid.dart';
+import '../for_all/app_style.dart';
+import '../for_all/AppSession.dart';
+import '../for_all/leave_shift_widgets.dart';
+import 'quydinh_xeplich_page.dart';
+import '../for_all/week_grid.dart';
 
 /// Màn hình phân công ca & chốt lịch tuần sau (chỉ vai trò quản lý).
 class ShiftAssignPage extends StatefulWidget {
@@ -309,6 +299,14 @@ class _ShiftAssignPageState extends State<ShiftAssignPage> {
         foregroundColor: Colors.white,
         actions: [
           IconButton(
+            tooltip: 'Quy định xếp lịch tự động',
+            icon: const Icon(Icons.rule),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const QuyDinhXepLichPage()),
+            ),
+          ),
+          IconButton(
             tooltip: 'Tải lại',
             icon: const Icon(Icons.refresh),
             onPressed: _busy ? null : () => _load(),
@@ -386,6 +384,16 @@ class _ShiftAssignPageState extends State<ShiftAssignPage> {
             ca: _ca,
             peopleOf: _people,
             onCellTap: _openCell,
+            noteOf: _thieuNguoi,
+          ),
+          const SizedBox(height: 8),
+          const Row(
+            children: [
+              Icon(Icons.smart_toy_outlined, size: 14, color: AppStyle.soft),
+              SizedBox(width: 6),
+              Text('Biểu tượng robot = hệ thống tự động xếp (bù ca còn thiếu người)',
+                  style: TextStyle(fontSize: 12, color: AppStyle.soft)),
+            ],
           ),
           const SizedBox(height: 16),
         ],
@@ -477,7 +485,8 @@ class _ShiftAssignPageState extends State<ShiftAssignPage> {
   }
 
   /// Những người hiển thị trong ô: cam = dự kiến, xanh = đã chốt, mờ + gạch ngang = xóa tạm.
-  /// Chạm vào tên để làm mờ / khôi phục ngay tại bảng.
+  /// Chạm vào tên để làm mờ / khôi phục ngay tại bảng. Biểu tượng robot = do
+  /// hệ thống tự động xếp (xem 34_xeplich_tudong.sql), không phải tự đăng ký.
   List<GridPerson> _people(String ngay, String maca) => [
     for (final r in _rowsOf(ngay, maca))
       GridPerson(
@@ -485,8 +494,21 @@ class _ShiftAssignPageState extends State<ShiftAssignPage> {
         r['trangthai'] == 'da_chot' ? kGreen : kAmber,
         faded: _toDel.contains(r['madangky']),
         onTap: () => _toggleDel(r['madangky'] as int),
+        icon: r['tu_dong'] == true ? Icons.smart_toy_outlined : null,
       ),
   ];
+
+  /// "Thiếu N người" nếu số người đang xếp (chưa tính các dòng đang xóa tạm)
+  /// còn ít hơn số người tối thiểu admin đã đặt cho ca này.
+  String? _thieuNguoi(String ngay, String maca) {
+    final c = _ca.firstWhere((c) => '${c['maca']}' == maca, orElse: () => const {});
+    final toiThieu = int.tryParse('${c['so_nguoi_toi_thieu'] ?? 1}') ?? 1;
+    final dangCo = _rowsOf(ngay, maca)
+        .where((r) => !_toDel.contains(r['madangky']))
+        .length;
+    final thieu = toiThieu - dangCo;
+    return thieu > 0 ? 'Thiếu $thieu người' : null;
+  }
 }
 
 /// Chú thích màu nhỏ ở đầu trang (chấm màu + chữ).

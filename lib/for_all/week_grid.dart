@@ -1,27 +1,19 @@
-// lib/week_grid.dart
-//
-// BẢNG LỊCH TUẦN DẠNG LƯỚI (giống bảng Excel của quán)
-// Ý nghĩa: hàng = ca làm (Sáng / Trưa / Chiều...), cột = 7 ngày Thứ 2 -> Chủ nhật,
-// mỗi ô liệt kê tên những người làm ca đó vào ngày đó.
-// Widget này chỉ VẼ bảng; dữ liệu và việc chạm vào ô do trang gọi quyết định:
-//   - Trang đăng ký của nhân viên (shift_register_page.dart): chạm ô = chọn / bỏ ca của mình.
-//   - Trang phân công của quản lý (shift_assign_page.dart): chạm ô = thêm / bỏ người.
+
 import 'package:flutter/material.dart';
 
 import 'app_style.dart';
 import 'leave_shift_widgets.dart';
 
-/// Một tên hiển thị trong ô: chữ gì, màu gì, có in đậm (ví dụ: chính mình) không.
-/// - faded: tên bị "xóa tạm" -> hiện mờ và gạch ngang (chưa xóa thật, còn khôi phục được).
-/// - onTap: chạm trực tiếp vào tên (ví dụ: quản lý bật/tắt xóa tạm). null = không chạm được.
 class GridPerson {
   const GridPerson(this.name, this.color,
-      {this.bold = false, this.faded = false, this.onTap});
+      {this.bold = false, this.faded = false, this.onTap, this.icon});
   final String name;
   final Color color;
   final bool bold;
   final bool faded;
   final VoidCallback? onTap;
+  // Icon nho truoc ten (vd: danh dau "he thong tu xep ca"). null = khong co.
+  final IconData? icon;
 }
 
 class WeekGrid extends StatelessWidget {
@@ -32,6 +24,7 @@ class WeekGrid extends StatelessWidget {
     required this.peopleOf,
     this.onCellTap,
     this.highlight,
+    this.noteOf,
   });
 
   /// 7 ngày của tuần, dạng 'yyyy-MM-dd' (bắt đầu từ thứ Hai).
@@ -49,8 +42,12 @@ class WeekGrid extends StatelessWidget {
   /// Ô nào cần tô nền nhấn mạnh (ví dụ: ô mình đã chọn).
   final bool Function(String day, String maca)? highlight;
 
+  /// Ghi chú nhỏ hiện dưới danh sách tên trong ô (vd: "Thiếu 1 người").
+  /// Trả về null = không có ghi chú.
+  final String? Function(String day, String maca)? noteOf;
+
   static const _thuNgan = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'CN'];
-  static const double _labelW = 64; // bề rộng cột tên ca
+  static const double _labelW = 72; // bề rộng cột tên ca
   static const double _minColW = 88; // mỗi ngày tối thiểu để đọc được tên
 
   @override
@@ -65,7 +62,10 @@ class WeekGrid extends StatelessWidget {
           0: const FixedColumnWidth(_labelW),
           for (var i = 1; i <= 7; i++) i: FixedColumnWidth(colW),
         },
-        defaultVerticalAlignment: TableCellVerticalAlignment.top,
+        // "fill" (thay vì "top"): mỗi ô tự giãn CAO BẰNG hàng của nó, để màu
+        // nền và nội dung căn giữa phủ hết cả hàng - kể cả khi hàng bị "kéo
+        // xuống" cao hơn do ô bên cạnh có nhiều người (ví dụ 7 người).
+        defaultVerticalAlignment: TableCellVerticalAlignment.fill,
         children: [
           _headerRow(),
           for (final k in ca) _caRow(k),
@@ -120,8 +120,14 @@ class WeekGrid extends StatelessWidget {
               Text(caName(maca).replaceFirst('Ca ', ''),
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-              Text('${hm(k['giobatdau'])}-${hm(k['gioketthuc'])}',
-                  style: const TextStyle(fontSize: 10, color: AppStyle.soft)),
+              // Bọc FittedBox để giờ ca LUÔN nằm trên 1 dòng (tự thu nhỏ chữ
+              // nếu cột quá hẹp), thay vì bị xuống dòng như trước.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('${hm(k['giobatdau'])}-${hm(k['gioketthuc'])}',
+                    maxLines: 1,
+                    style: const TextStyle(fontSize: 10, color: AppStyle.soft)),
+              ),
             ],
           ),
         ),
@@ -133,6 +139,7 @@ class WeekGrid extends StatelessWidget {
   Widget _cell(String day, String maca) {
     final people = peopleOf(day, maca);
     final hi = highlight?.call(day, maca) ?? false;
+    final note = noteOf?.call(day, maca);
     final content = Container(
       constraints: const BoxConstraints(minHeight: 84),
       width: double.infinity,
@@ -149,17 +156,38 @@ class WeekGrid extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
                 child: Opacity(
                   opacity: p.faded ? 0.35 : 1,
-                  child: Text(p.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          fontSize: 12,
-                          color: p.color,
-                          decoration: p.faded ? TextDecoration.lineThrough : null,
-                          fontWeight: p.bold ? FontWeight.w800 : FontWeight.w500)),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (p.icon != null) ...[
+                        Icon(p.icon, size: 11, color: p.color),
+                        const SizedBox(width: 2),
+                      ],
+                      Flexible(
+                        child: Text(p.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                fontSize: 12,
+                                color: p.color,
+                                decoration: p.faded ? TextDecoration.lineThrough : null,
+                                fontWeight: p.bold ? FontWeight.w800 : FontWeight.w500)),
+                      ),
+                    ],
+                  ),
                 ),
               ),
+            ),
+          if (note != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(note,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 10, color: AppStyle.danger, fontWeight: FontWeight.w600)),
             ),
         ],
       ),

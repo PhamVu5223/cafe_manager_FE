@@ -67,16 +67,11 @@ class _LoginPageState extends State<LoginPage> {
     });
 
     try {
-      // Lấy mã thiết bị (tự sinh, lưu bền trên máy) để server có thể
-      // nhận ra "thiết bị lạ" và báo cho quản lý khi cần.
-      final thietBiId = await AppSession.layThietBiId();
       final res = await Supabase.instance.client.rpc(
         'login_staff',
         params: {
           'p_sdt': _sdtCtl.text.trim(),
           'p_password': _pwCtl.text,
-          'p_thietbi_id': thietBiId,
-          'p_ten_thietbi': AppSession.tenLoaiThietBi(),
         },
       );
       if (!mounted) return;

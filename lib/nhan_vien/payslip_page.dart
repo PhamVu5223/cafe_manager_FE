@@ -1,17 +1,9 @@
-// lib/payslip_page.dart
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'app_style.dart';
-import 'AppSession.dart';
+import '../for_all/app_style.dart';
+import '../for_all/AppSession.dart';
 
-/// Phiếu lương của nhân viên: xem theo TUẦN (đầy đủ chi tiết) hoặc THÁNG (chỉ tổng).
-/// Quán trả lương theo tuần, nên tháng = các tuần kết thúc (Chủ nhật) trong tháng đó.
-/// Mỗi phiếu hiện CẢ HAI số liệu:
-///  - LƯƠNG DỰ KIẾN: tính theo lịch làm ĐÃ CHỐT CUỐI CÙNG trong tuần (đã gồm các
-///    ca đổi/pass thành công), bất kể đã đến ngày làm hay đã chấm công hay chưa.
-///  - LƯƠNG THỰC TẾ: tính theo GIỜ CHẤM CÔNG THẬT, chỉ tính các ca đã chấm công.
-///    Đây mới là số tiền cuối cùng được trả.
 class PayslipPage extends StatefulWidget {
   const PayslipPage({super.key});
 

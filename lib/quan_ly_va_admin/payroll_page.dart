@@ -1,19 +1,9 @@
-// lib/payroll_page.dart
-// BẢNG LƯƠNG: quản lý / admin xem và chỉnh lương của từng nhân viên theo tuần.
-// Hai loại khoản khác nhau, tránh nhầm lẫn:
-//   - "Mức cố định": lương theo giờ + phụ cấp mặc định -> áp dụng cho MỌI tuần
-//     từ lúc lưu trở đi (lưu trên hồ sơ nhân sự, bảng nhansu).
-//   - "Khoản riêng của tuần đang xem": phụ cấp (có thể ghi đè mức mặc định),
-//     thưởng, phạt, ghi chú, đã trả hay chưa -> chỉ áp dụng cho đúng tuần đó
-//     (bảng luongtuan).
-// Thưởng ngày lễ KHÔNG nhập tay ở đây: khai báo ở trang "Ngày lễ", hệ thống tự
-// nhân hệ số vào tiền ca những ngày đó.
+
 import 'package:flutter/material.dart';
 
-import 'app_style.dart';
-import 'AppSession.dart';
-import 'holiday_page.dart';
-import 'leave_shift_widgets.dart';
+import '../for_all/app_style.dart';
+import '../for_all/AppSession.dart';
+import '../for_all/leave_shift_widgets.dart';
 
 class PayrollPage extends StatefulWidget {
   const PayrollPage({super.key});
@@ -71,18 +61,16 @@ class _PayrollPageState extends State<PayrollPage> {
     _load();
   }
 
-  Future<void> _openHolidays() async {
-    await Navigator.push(
-        context, MaterialPageRoute(builder: (_) => const HolidayPage()));
-    _load(); // hệ số lễ vừa đổi có thể làm tiền tuần này đổi theo
-  }
-
   // ---------- hộp thoại sửa lương 1 nhân viên ----------
   Future<void> _edit(Map<String, dynamic> n) async {
     String s(num v) => v.round().toString();
     final luongCtl = TextEditingController(text: s(n['luongtheogio'] as num));
     final phucapMacDinhCtl =
     TextEditingController(text: s(n['phucap_macdinh'] as num));
+    // Có vai trò (Trưởng ca, Thử việc...) thì phụ cấp mặc định đi theo
+    // đúng vai trò, không sửa tay riêng từng người được nữa (đổi ở
+    // trang Cài đặt vai trò, hoặc đổi vai trò ở trang Nhân sự).
+    final tenPhanLoai = n['ten_phanloai'] as String?;
     final phucapTuanCtl = TextEditingController(text: s(n['phucap'] as num));
     final thuongCtl = TextEditingController(text: s(n['thuong'] as num));
     final phatCtl = TextEditingController(text: s(n['phat'] as num));
@@ -121,10 +109,14 @@ class _PayrollPageState extends State<PayrollPage> {
                   ),
                   TextFormField(
                     controller: phucapMacDinhCtl,
+                    enabled: tenPhanLoai == null,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                         labelText: 'Phụ cấp mặc định mỗi tuần',
-                        helperText: 'Chỉ tính khi tuần đó có đi làm',
+                        helperText: tenPhanLoai != null
+                            ? 'Đang theo vai trò "$tenPhanLoai" - sửa ở trang '
+                            'Cài đặt vai trò'
+                            : 'Chỉ tính khi tuần đó có đi làm',
                         suffixText: 'đ'),
                     validator: soKhongAm,
                   ),
@@ -225,11 +217,6 @@ class _PayrollPageState extends State<PayrollPage> {
         foregroundColor: Colors.white,
         title: const Text('Bảng lương'),
         actions: [
-          IconButton(
-            tooltip: 'Ngày lễ',
-            icon: const Icon(Icons.celebration_outlined),
-            onPressed: _openHolidays,
-          ),
           IconButton(
             tooltip: 'Tải lại',
             icon: const Icon(Icons.refresh),

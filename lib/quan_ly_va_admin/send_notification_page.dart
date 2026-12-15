@@ -2,10 +2,9 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'app_style.dart';
-import 'AppSession.dart';
+import '../for_all/app_style.dart';
+import '../for_all/AppSession.dart';
 
-/// Quản lý / admin: gửi thông báo cho một hoặc nhiều người.
 class SendNotificationPage extends StatefulWidget {
   const SendNotificationPage({super.key});
 

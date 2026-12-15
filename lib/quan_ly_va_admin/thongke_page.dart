@@ -1,23 +1,9 @@
-// lib/thongke_page.dart
-// THỐNG KÊ NHÂN SỰ: dành cho quản lý và admin (cả 2 vai trò xem như nhau).
-//   - Tab "Theo tháng": với MỘT tháng được chọn, liệt kê theo từng nhân
-//     viên: tổng giờ làm, số lượt đi trễ/về sớm/vắng, lương cơ bản/phụ
-//     cấp/thưởng/phạt/tổng nhận; kèm bảng xếp hạng đi trễ nhiều nhất và
-//     giờ công cao nhất. Dùng lại đúng công thức tính lương của trang
-//     "Bảng lương" (RPC ql_thongke_thang gọi _tinh_luong_tuan) nên số
-//     liệu luôn khớp nhau.
-//   - Tab "Quỹ lương": tổng quỹ lương (lương + phụ cấp + thưởng - phạt)
-//     của TOÀN QUÁN theo từng tuần gần đây, vẽ dạng biểu đồ cột đơn giản
-//     tự vẽ bằng widget (không cần thêm thư viện biểu đồ) để thấy xu
-//     hướng chi phí nhân sự tăng/giảm theo thời gian.
-//
-// KHÔNG có thống kê doanh thu: hệ thống hiện chỉ quản lý nhân sự, không
-// lưu dữ liệu bán hàng/hóa đơn nên không có số liệu để thống kê.
+
 import 'package:flutter/material.dart';
 
-import 'app_style.dart';
-import 'AppSession.dart';
-import 'leave_shift_widgets.dart';
+import '../for_all/app_style.dart';
+import '../for_all/AppSession.dart';
+import '../for_all/leave_shift_widgets.dart';
 
 class ThongKePage extends StatefulWidget {
   const ThongKePage({super.key});

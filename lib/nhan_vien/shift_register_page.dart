@@ -1,23 +1,9 @@
-// lib/shift_register_page.dart
-//
-// TRANG ĐĂNG KÝ LỊCH TUẦN SAU (dành cho nhân viên) - dạng BẢNG như file Excel của quán.
-// Cách dùng: hàng = ca, cột = ngày. Nhân viên CHỈ thấy ca của chính mình (không thấy người khác đăng ký);
-// quản lý mới là người nhận lịch tổng hợp của mọi người.
-// Chạm vào ô để chọn / bỏ chọn ca của MÌNH, xong bấm "Lưu và gửi quản lý".
-// Màu tên:
-//   - Cam   : ca đăng ký, chờ quản lý chốt (lịch tạm)
-//   - Xanh  : ca quản lý đã chốt
-//   - Nâu đậm, in đậm: ca bạn đang chọn nhưng chưa lưu
-// Khi quản lý đã chốt lịch tuần sau thì bảng chỉ để xem, không sửa được nữa.
-//
-// Dữ liệu: nv_lich_quan(p_tuan = 1) để xem cả tuần của mọi người,
-//          nv_luu_lich_tuan_sau để lưu danh sách ca của riêng mình.
 import 'package:flutter/material.dart';
 
-import 'app_style.dart';
-import 'AppSession.dart';
-import 'leave_shift_widgets.dart';
-import 'week_grid.dart';
+      import '../for_all/app_style.dart';
+      import '../for_all/AppSession.dart';
+      import '../for_all/leave_shift_widgets.dart';
+      import '../for_all/week_grid.dart';
 
 class ShiftRegisterPage extends StatefulWidget {
   const ShiftRegisterPage({super.key});

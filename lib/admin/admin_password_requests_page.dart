@@ -1,9 +1,8 @@
-// lib/admin_password_requests_page.dart
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'app_style.dart';
-import 'AppSession.dart';
+import '../for_all/app_style.dart';
+import '../for_all/AppSession.dart';
 
 /// Admin: xử lý yêu cầu cấp lại mật khẩu (quên mật khẩu).
 /// Đây là cách duy nhất admin đặt lại mật khẩu cho người khác: chỉ khi họ gửi yêu cầu,

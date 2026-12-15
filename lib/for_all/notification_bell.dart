@@ -1,4 +1,3 @@
-// lib/notification_bell.dart
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6,11 +5,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'AppSession.dart';
 import 'notification_panel.dart';
-
-/// Chuông thông báo ở góc trên bên phải menu.
-/// Bấm vào thì hiện hộp thông báo nhỏ ngay dưới chuông.
-/// Có thông báo chưa đọc: hiện chấm đỏ nhấp nháy kèm số.
-/// Tự cập nhật mỗi 45 giây và sau khi đóng hộp thông báo.
 class NotificationBell extends StatefulWidget {
   const NotificationBell({super.key});
 

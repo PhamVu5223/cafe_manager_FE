@@ -1,16 +1,8 @@
-// lib/cham_cong_page.dart
-//
-// CHẤM CÔNG
-//   - ChamCongPage   : nhân viên tự bấm "Chấm công vào/ra" cho ca hôm nay.
-//   - QlChamCongPage : quản lý/admin xem bảng chấm công toàn bộ nhân viên
-//                      theo 1 ngày (mặc định hôm nay, chọn được ngày khác).
-// Hàm server: nv_ca_hom_nay, nv_cham_cong_vao, nv_cham_cong_ra,
-//             ql_cham_cong_ngay (xem 22_cham_cong.sql).
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'app_style.dart';
-import 'AppSession.dart';
+import '../for_all/app_style.dart';
+import '../for_all/AppSession.dart';
 
 /// 'HH:mm:ss' hoặc 'HH:mm' (giờ Postgres trả về) -> 'HH:mm'
 String _gioHienThi(String? gio) {

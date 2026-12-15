@@ -1,24 +1,10 @@
-// lib/schedule_page.dart
-//
-// XEM LỊCH LÀM VIỆC CỦA CẢ QUÁN (từ 3 tuần trước đến tuần sau) - dạng BẢNG
-// giống bảng đăng ký lịch (shift_register_page.dart) và bảng phân công/chốt
-// lịch (shift_assign_page.dart): hàng = ca, cột = 7 ngày, dùng chung WeekGrid.
-// Khác với 2 trang kia: đây CHỈ XEM, không chạm vào ô được (onCellTap = null).
-// Tuần sau có 2 trạng thái: DỰ KIẾN (chưa chốt) và ĐÃ CHỐT.
-// Khi lịch còn dự kiến, nhân viên gửi được yêu cầu chỉnh sửa cho quản lý.
-//
-// Dữ liệu: nv_lich_quan(p_tuan) - trả về cùng cấu trúc ca/dang_ky như bên
-// shift_register_page.dart nên dùng chung được WeekGrid.
 import 'package:flutter/material.dart';
 
-import 'app_style.dart';
-import 'AppSession.dart';
-import 'leave_shift_widgets.dart';
-import 'week_grid.dart';
+import '../for_all/app_style.dart';
+import '../for_all/AppSession.dart';
+import '../for_all/leave_shift_widgets.dart';
+import '../for_all/week_grid.dart';
 
-/// Xem lịch làm việc của cả quán: từ 3 tuần trước đến tuần sau.
-/// Tuần sau có 2 trạng thái: DỰ KIẾN (chưa chốt) và ĐÃ CHỐT.
-/// Khi lịch còn dự kiến, nhân viên gửi được yêu cầu chỉnh sửa cho quản lý.
 class SchedulePage extends StatefulWidget {
   const SchedulePage({super.key});
 

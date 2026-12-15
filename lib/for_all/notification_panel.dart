@@ -1,17 +1,16 @@
-// lib/notification_panel.dart
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'admin_delete_requests_page.dart';
-import 'admin_password_requests_page.dart';
+import '../admin/admin_delete_requests_page.dart';
+import '../admin/admin_password_requests_page.dart';
 import 'app_style.dart';
 import 'AppSession.dart';
-import 'leave_shift_page.dart';
-import 'manager_leave_page.dart';
-import 'shift_assign_page.dart';
-import 'shift_register_page.dart';
+import '../nhan_vien/leave_shift_page.dart';
+import '../quan_ly/manager_leave_page.dart';
+import '../quan_ly/shift_assign_page.dart';
+import '../nhan_vien/shift_register_page.dart';
 
 /// Mở hộp thông báo nhỏ ngay dưới chuông (góc trên bên phải).
 /// Bấm ra ngoài hộp để đóng.

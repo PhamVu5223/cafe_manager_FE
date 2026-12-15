@@ -1,16 +1,5 @@
-// lib/AppSession.dart
-//
-// Lưu tạm tài khoản đang đăng nhập (chỉ trong RAM, tắt app là mất) và quản
-// lý phiên làm việc:
-//   - Ghi nhớ SĐT đăng nhập gần nhất bằng SharedPreferences (còn nguyên cả
-//     khi tắt hẳn app) để tự điền sẵn ở màn hình đăng nhập lần sau.
-//   - Tự động đăng xuất sau 5 PHÚT KHÔNG THAO TÁC (không chạm màn hình) kể
-//     từ lần chạm gần nhất. main.dart bắt sự kiện chạm trên toàn app và gọi
-//     AppSession.baoCoHoatDong() để "hoãn" đồng hồ đếm ngược.
 import 'dart:async';
-import 'dart:math';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -73,47 +62,6 @@ class AppSession {
   static Future<String> docSdtGanNhat() async {
     final p = await SharedPreferences.getInstance();
     return p.getString(_khoaSdtGanNhat) ?? '';
-  }
-
-  // ---------------------------------------------------------------------
-  // Nhận diện thiết bị đang dùng app (để báo quản lý khi đăng nhập từ
-  // thiết bị lạ). Chỉ là một mã ngẫu nhiên tự sinh, lưu bền trên máy
-  // bằng SharedPreferences - KHÔNG phải thông tin phần cứng thật. Nếu
-  // người dùng xóa dữ liệu app hoặc cài lại, máy sẽ bị coi là "thiết bị
-  // mới" một lần nữa; đây là hạn chế đã biết, chấp nhận được với app
-  // sinh viên quy mô quán nhỏ.
-  // ---------------------------------------------------------------------
-  static const _khoaThietBiId = 'thietbi_id';
-
-  static Future<String> layThietBiId() async {
-    final p = await SharedPreferences.getInstance();
-    var id = p.getString(_khoaThietBiId);
-    if (id == null || id.isEmpty) {
-      final rnd = Random.secure();
-      id = List.generate(32, (_) => rnd.nextInt(16).toRadixString(16)).join();
-      await p.setString(_khoaThietBiId, id);
-    }
-    return id;
-  }
-
-  /// Nhãn ngắn mô tả loại thiết bị, chỉ để quản lý dễ nhận ra khi xem
-  /// thông báo "đăng nhập từ thiết bị mới" (vd: "Android", "iOS", "Web").
-  static String tenLoaiThietBi() {
-    if (kIsWeb) return 'Web';
-    switch (defaultTargetPlatform) {
-      case TargetPlatform.android:
-        return 'Android';
-      case TargetPlatform.iOS:
-        return 'iOS';
-      case TargetPlatform.windows:
-        return 'Windows';
-      case TargetPlatform.macOS:
-        return 'macOS';
-      case TargetPlatform.linux:
-        return 'Linux';
-      default:
-        return 'Khác';
-    }
   }
 
   // ---------------------------------------------------------------------

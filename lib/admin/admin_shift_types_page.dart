@@ -15,9 +15,9 @@
 //          ad_huy_dexuat_ca (xem 29_thaydoi_calam.sql).
 import 'package:flutter/material.dart';
 
-import 'app_style.dart';
-import 'AppSession.dart';
-import 'leave_shift_widgets.dart';
+import '../for_all/app_style.dart';
+import '../for_all/AppSession.dart';
+import '../for_all/leave_shift_widgets.dart';
 
 /// Một dòng ca làm đang chỉnh sửa trên màn hình (chưa chắc đã lưu).
 class _CaDraft {
@@ -26,6 +26,7 @@ class _CaDraft {
     required this.batdau,
     required this.ketthuc,
     required this.hesoca,
+    this.soNguoiToiThieu = 1,
     this.xoa = false,
     this.isNew = false,
   });
@@ -33,6 +34,11 @@ class _CaDraft {
   TimeOfDay batdau;
   TimeOfDay ketthuc;
   double hesoca;
+  // So nguoi toi thieu can co moi lan ca nay duoc xep - dung rieng cho
+  // chuc nang "Xep lich tu dong", sua truc tiep (khong qua de xuat vi
+  // khong lam xao tron lich da dang ky). Chi ap dung voi ca DA TON TAI
+  // (ca moi dang de xuat thi chua co trong bang calam de luu).
+  int soNguoiToiThieu;
   bool xoa;
   final bool isNew;
 }
@@ -71,28 +77,73 @@ class _AdminShiftTypesPageState extends State<AdminShiftTypesPage> {
     try {
       final res = await callRpc('ad_xem_calam');
       if (!mounted) return;
-      final m = Map<String, dynamic>.from(res as Map);
-      final ca = asList(m['ca']);
       setState(() {
-        _data = m;
-        _moCua = _toTod(m['gio_mo_cua']) ?? _moCua;
-        _dongCua = _toTod(m['gio_dong_cua']) ?? _dongCua;
-        _moCuaEdit = _moCua;
-        _dongCuaEdit = _dongCua;
-        _draft
-          ..clear()
-          ..addAll(ca.map((c) => _CaDraft(
-            maca: '${c['maca']}',
-            batdau: _toTod(c['giobatdau']) ?? const TimeOfDay(hour: 0, minute: 0),
-            ketthuc: _toTod(c['gioketthuc']) ?? const TimeOfDay(hour: 0, minute: 0),
-            hesoca: double.tryParse('${c['hesoca']}') ?? 1,
-          )));
+        _data = Map<String, dynamic>.from(res as Map);
+        _resetDraftTuData();
       });
     } catch (e) {
       if (mounted) setState(() => _error = errText(e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  // Dựng lại toàn bộ bản nháp đang sửa (_draft, _moCuaEdit, _dongCuaEdit)
+  // từ dữ liệu đã tải (_data) - dùng chung cho cả _load() (tải mới từ máy
+  // chủ) và _khoiPhuc() (chỉ bỏ thay đổi trên màn hình, không cần tải lại).
+  void _resetDraftTuData() {
+    final m = _data!;
+    final ca = asList(m['ca']);
+    _moCua = _toTod(m['gio_mo_cua']) ?? _moCua;
+    _dongCua = _toTod(m['gio_dong_cua']) ?? _dongCua;
+    _moCuaEdit = _moCua;
+    _dongCuaEdit = _dongCua;
+    _draft
+      ..clear()
+      ..addAll(ca.map((c) => _CaDraft(
+        maca: '${c['maca']}',
+        batdau: _toTod(c['giobatdau']) ?? const TimeOfDay(hour: 0, minute: 0),
+        ketthuc: _toTod(c['gioketthuc']) ?? const TimeOfDay(hour: 0, minute: 0),
+        hesoca: double.tryParse('${c['hesoca']}') ?? 1,
+        soNguoiToiThieu: int.tryParse('${c['so_nguoi_toi_thieu']}') ?? 1,
+      )));
+  }
+
+  // Có thay đổi nào CHƯA LƯU trên màn hình này so với dữ liệu đã tải không
+  // (giờ hoạt động đang sửa, ca thêm/xóa/sửa giờ/hệ số/số người tối thiểu).
+  // Dùng để bật/tắt nút "Khôi phục".
+  bool get _coThayDoiCucBo {
+    if (_data == null) return false;
+    if (_moCuaEdit != _moCua || _dongCuaEdit != _dongCua) return true;
+    final ca = asList(_data!['ca']);
+    if (_draft.length != ca.length) return true;
+    for (var i = 0; i < _draft.length; i++) {
+      final r = _draft[i];
+      if (r.isNew || r.xoa) return true;
+      final c = ca[i];
+      if (r.maca != '${c['maca']}') return true;
+      if (r.batdau != (_toTod(c['giobatdau']) ?? r.batdau)) return true;
+      if (r.ketthuc != (_toTod(c['gioketthuc']) ?? r.ketthuc)) return true;
+      if (r.hesoca != (double.tryParse('${c['hesoca']}') ?? r.hesoca)) return true;
+      if (r.soNguoiToiThieu !=
+          (int.tryParse('${c['so_nguoi_toi_thieu']}') ?? r.soNguoiToiThieu)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Bỏ hết thay đổi CHƯA LƯU trên màn hình, trả về đúng ca/giờ hoạt động
+  // đang dùng hiện tại (không gọi lại máy chủ, dùng luôn dữ liệu đã có).
+  Future<void> _khoiPhuc() async {
+    final sure = await confirmDialog(context,
+        title: 'Khôi phục như cũ?',
+        message: 'Bỏ hết thay đổi chưa lưu trên màn hình này, giữ nguyên ca đang làm hiện tại.',
+        okText: 'Khôi phục',
+        danger: true);
+    if (!sure) return;
+    setState(_resetDraftTuData);
+    if (mounted) showMsg(context, 'Đã khôi phục như cũ.');
   }
 
   bool get _coDeXuat => _data?['dexuat'] != null;
@@ -245,6 +296,21 @@ class _AdminShiftTypesPageState extends State<AdminShiftTypesPage> {
     }
   }
 
+  // Luu so nguoi toi thieu cua 1 ca - ap dung NGAY (khac voi de xuat doi
+  // gio/he so, vi so nguoi can khong lam xao tron lich da dang ky).
+  Future<void> _saveSoNguoi(_CaDraft r) async {
+    try {
+      await callRpc('ad_dat_so_nguoi_ca', {
+        'p_maca': r.maca,
+        'p_so_nguoi_toi_thieu': r.soNguoiToiThieu,
+      });
+      if (!mounted) return;
+      showMsg(context, 'Đã lưu số người tối thiểu cho ca "${r.maca}".');
+    } catch (e) {
+      if (mounted) showMsg(context, errText(e));
+    }
+  }
+
   Future<void> _saveGioHoatDong() async {
     try {
       await callRpc('ad_luu_gio_hoatdong', {
@@ -269,6 +335,11 @@ class _AdminShiftTypesPageState extends State<AdminShiftTypesPage> {
         foregroundColor: Colors.white,
         title: const Text('Cài đặt ca làm'),
         actions: [
+          IconButton(
+            tooltip: 'Khôi phục như cũ (bỏ thay đổi chưa lưu)',
+            icon: const Icon(Icons.restore),
+            onPressed: (_loading || !_coThayDoiCucBo) ? null : _khoiPhuc,
+          ),
           IconButton(
             tooltip: 'Tải lại',
             icon: const Icon(Icons.refresh),
@@ -506,6 +577,30 @@ class _AdminShiftTypesPageState extends State<AdminShiftTypesPage> {
                       onChanged: (v) =>
                           setState(() => r.hesoca = double.tryParse(v.trim()) ?? r.hesoca),
                     ),
+                  ),
+                ],
+              ),
+            ],
+            if (!r.xoa && !r.isNew) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  SizedBox(
+                    width: 120,
+                    child: TextFormField(
+                      initialValue: '${r.soNguoiToiThieu}',
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                          labelText: 'Số người tối thiểu',
+                          helperText: 'Dùng cho xếp lịch tự động'),
+                      onChanged: (v) => r.soNguoiToiThieu =
+                          int.tryParse(v.trim()) ?? r.soNguoiToiThieu,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  OutlinedButton(
+                    onPressed: () => _saveSoNguoi(r),
+                    child: const Text('Lưu'),
                   ),
                 ],
               ),

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../for_all/app_style.dart';
-import '../for_all/AppSession.dart';
-import '../for_all/leave_shift_widgets.dart';
-import 'quydinh_xeplich_page.dart';
-import '../for_all/week_grid.dart';
+import '../for_all/fa_app_style.dart';
+import '../for_all/fa_app_session.dart';
+import '../for_all/fa_widget_nghiphep_passca.dart';
+import 'ql_quy_chuan_xeplich.dart'; // cùng thư mục quan_ly/, không đổi
+import '../for_all/fa_bang_dang_luoi.dart';
 
 /// Màn hình phân công ca & chốt lịch tuần sau (chỉ vai trò quản lý).
 class ShiftAssignPage extends StatefulWidget {

@@ -1,12 +1,11 @@
-// lib/login_page.dart
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'app_style.dart';
-import 'AppSession.dart';
-import 'change_password_page.dart';
-import 'forgot_password_page.dart';
-import 'menu_pages.dart';
+import 'fa_app_style.dart';
+import 'fa_app_session.dart';
+import 'fa_doi_mat_khau.dart';
+import 'fa_quen_mat_khau.dart';
+import 'fa_menu_pages.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -43,20 +42,6 @@ class _LoginPageState extends State<LoginPage> {
     _sdtCtl.dispose();
     _pwCtl.dispose();
     super.dispose();
-  }
-
-  /// Chọn trang menu theo vai trò (cột vaitro): admin, quan_ly, nhan_vien.
-  Widget? _menuFor(String role, Map<String, dynamic> user) {
-    switch (role) {
-      case 'admin':
-        return AdminMenu(user: user);
-      case 'quan_ly':
-        return ManagerMenu(user: user);
-      case 'nhan_vien':
-        return StaffMenu(user: user);
-      default:
-        return null;
-    }
   }
 
   Future<void> _login() async {
@@ -100,7 +85,7 @@ class _LoginPageState extends State<LoginPage> {
       final role = '${user['vaitro']}'.trim().toLowerCase();
       // Tài khoản đã bị vô hiệu hóa (xóa mềm): chỉ vào được màn hình xem phiếu lương
       final disabled = user['trangthai'] == 'vo_hieu';
-      final next = disabled ? DisabledMenu(user: user) : _menuFor(role, user);
+      final next = disabled ? DisabledMenu(user: user) : menuForRole(role, user);
 
       if (next == null) {
         setState(() => _error =
@@ -119,6 +104,7 @@ class _LoginPageState extends State<LoginPage> {
       AppSession.password =
       (token is String && token.isNotEmpty) ? token : _pwCtl.text;
       AppSession.luuSdtGanNhat(AppSession.sdt); // ghi nhớ SĐT cho lần sau
+      await AppSession.luuPhien(); // giữ phiên để F5/mở lại app khỏi đăng nhập lại
       AppSession.batDauTheoDoiPhien(); // bắt đầu đếm 5 phút không thao tác
 
       // Mật khẩu tạm do admin cấp: bắt buộc đổi trước khi vào app
@@ -131,7 +117,13 @@ class _LoginPageState extends State<LoginPage> {
         ),
       );
     } catch (e) {
-      if (mounted) setState(() => _error = 'Lỗi kết nối: $e');
+      // PostgrestException = lỗi server CỐ Ý báo (vd: tạm khóa đăng nhập do
+      // sai quá nhiều lần, xem 39_chong_brute_force.sql) - hiện thẳng nội
+      // dung đó thay vì nhãn "Lỗi kết nối" dễ gây hiểu lầm là do mạng.
+      if (mounted) {
+        setState(() => _error =
+        e is PostgrestException ? errText(e) : 'Lỗi kết nối: $e');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }

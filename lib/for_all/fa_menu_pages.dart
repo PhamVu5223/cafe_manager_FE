@@ -1,28 +1,47 @@
 import 'package:flutter/material.dart';
 
-import '../admin/admin_accounts_page.dart';
-import '../admin/admin_delete_requests_page.dart';
-import '../admin/admin_password_requests_page.dart';
-import '../admin/admin_phanloai_page.dart';
-import '../admin/admin_shift_types_page.dart';
-import 'app_style.dart';
-import '../nhan_vien/leave_shift_page.dart';
-import 'leave_shift_widgets.dart';
-import 'login_page.dart';
-import '../quan_ly/manager_leave_page.dart';
-import 'notification_bell.dart';
-import '../quan_ly_va_admin/payroll_page.dart';
-import '../nhan_vien/payslip_page.dart';
-import 'profile_page.dart';
-import '../nhan_vien/schedule_page.dart';
-import '../quan_ly_va_admin/send_notification_page.dart';
-import 'AppSession.dart';
-import '../quan_ly/shift_assign_page.dart';
-import '../nhan_vien/shift_register_page.dart';
-import '../quan_ly_va_admin/staff_list_page.dart';
-import '../quan_ly_va_admin/thongke_page.dart';
+import '../admin/ad_accounts_page.dart';
+import '../admin/ad_yeu_cau_xoa.dart';
+import '../admin/ad_yeu_cau_doi_mat_khau.dart';
+import '../admin/ad_cai_dat_vai_tro.dart';
+import '../admin/ad_cai_dat_ca_lam.dart';
+import 'fa_app_style.dart';
+import '../nhan_vien/nv_trang_nghiphep_passca.dart';
+import 'fa_widget_nghiphep_passca.dart'; // confirmDialog() - hỏi xác nhận trước khi đăng xuất
+import 'fa_trang_dang_nhap.dart';
+import '../quan_ly/ql_duyet_nghiphep.dart';
+import 'fa_chuong_thong_bao.dart';
+import '../quan_ly_va_admin/qa_bang_luong.dart';
+import '../nhan_vien/nv_phieu_luong.dart';
+import 'fa_thong_tin_ca_nhan.dart';
+import '../nhan_vien/nv_lich_lam.dart';
+import '../quan_ly_va_admin/qa_gui_thong_bao.dart';
+import 'fa_app_session.dart';
+import '../quan_ly/ql_chot_ca_lam.dart';
+import '../nhan_vien/nv_dang_ky_lich_lam.dart';
+import '../quan_ly_va_admin/qa_danh_sach_nhan_su.dart';
+import '../quan_ly_va_admin/qa_thong_ke.dart';
 
+/// Tăng giá trị này để menu vẽ lại lời chào (sau khi sửa tên ở Thông tin cá nhân).
 final _profileRev = ValueNotifier<int>(0);
+
+/// Chọn trang menu theo vai trò (cột `vaitro`: admin/quan_ly/nhan_vien).
+/// Dùng chung cho cả `login_page.dart` (đăng nhập bằng mật khẩu) và
+/// `startup_gate.dart` (khôi phục phiên đã lưu khi mở lại app/F5) để
+/// không lặp lại cùng 1 logic ở 2 nơi.
+Widget? menuForRole(String role, Map<String, dynamic> user) {
+  switch (role) {
+    case 'admin':
+      return AdminMenu(user: user);
+    case 'quan_ly':
+      return ManagerMenu(user: user);
+    case 'nhan_vien':
+      return StaffMenu(user: user);
+    default:
+      return null;
+  }
+}
+
 class MenuItem {
   final IconData icon;
   final String label;

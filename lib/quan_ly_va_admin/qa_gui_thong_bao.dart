@@ -1,9 +1,8 @@
-// lib/send_notification_page.dart
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../for_all/app_style.dart';
-import '../for_all/AppSession.dart';
+import '../for_all/fa_app_style.dart';
+import '../for_all/fa_app_session.dart';
 
 class SendNotificationPage extends StatefulWidget {
   const SendNotificationPage({super.key});

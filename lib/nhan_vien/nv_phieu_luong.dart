@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../for_all/app_style.dart';
-import '../for_all/AppSession.dart';
+import '../for_all/fa_app_style.dart';
+import '../for_all/fa_app_session.dart';
+
 
 class PayslipPage extends StatefulWidget {
   const PayslipPage({super.key});
@@ -424,7 +425,7 @@ class _PayslipPageState extends State<PayslipPage> {
         ),
         const SizedBox(height: 10),
 
-        // Thẻ LƯƠNG THỰC TẾ (số tiền sẽ được trả): theo giờ chấm công thật
+        //thẻ lương thực ế tính theo giờ chấm công thật
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
@@ -462,7 +463,6 @@ class _PayslipPageState extends State<PayslipPage> {
         ),
         const SizedBox(height: 12),
 
-        // Các khoản (dựa trên số liệu thực tế - số tiền sẽ được trả)
         _card('Các khoản (lương thực tế)', [
           _line('Lương ca (${_h(gio)} giờ)', _money(tienCa)),
           _line('Phụ cấp', '+ ${_money(phucap)}'),
@@ -494,7 +494,6 @@ class _PayslipPageState extends State<PayslipPage> {
         ]),
         const SizedBox(height: 12),
 
-        // Chi tiết ca
         _card('Chi tiết ca làm', [
           if (ca.isEmpty)
             const Padding(
@@ -631,7 +630,6 @@ class _PayslipPageState extends State<PayslipPage> {
     );
   }
 
-  // ---------- thành phần nhỏ ----------
   Widget _chip(String text, Color color) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
     decoration: BoxDecoration(

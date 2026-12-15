@@ -1,12 +1,10 @@
-// lib/leave_shift_page.dart
 import 'package:flutter/material.dart';
 
-import '../for_all/app_style.dart';
-import '../for_all/AppSession.dart';
-import '../for_all/leave_shift_widgets.dart';
+import '../for_all/fa_app_style.dart';
+import '../for_all/fa_app_session.dart';
+import '../for_all/fa_widget_nghiphep_passca.dart';
 
 class LeaveShiftPage extends StatelessWidget {
-  /// initialTab: 0 = Nghỉ phép, 1 = Pass ca (dùng khi mở từ thông báo).
   const LeaveShiftPage({super.key, this.initialTab = 0});
   final int initialTab;
 
@@ -34,9 +32,6 @@ class LeaveShiftPage extends StatelessWidget {
   }
 }
 
-// =====================================================================
-// Tab nghỉ phép
-// =====================================================================
 class _LeaveTab extends StatefulWidget {
   const _LeaveTab();
 
@@ -101,7 +96,6 @@ class _LeaveTabState extends State<_LeaveTab> {
       showMsg(context, 'Mỗi đơn nghỉ phép tối đa 30 ngày.');
       return;
     }
-    // chuỗi ngày dạng yyyy-MM-dd so sánh được theo thứ tự chữ
     if (_tuanSauTu.isNotEmpty &&
         tu.compareTo(_tuanSauDen) <= 0 &&
         den.compareTo(_tuanSauTu) >= 0) {

@@ -1,23 +1,8 @@
-// lib/admin_shift_types_page.dart
-//
-// CÀI ĐẶT HỆ THỐNG (admin): quản lý các CA LÀM của quán.
-//  - Giờ mở cửa / đóng cửa: sửa trực tiếp, có hiệu lực ngay (không cần đợi).
-//  - Ca làm (giờ + hệ số, thêm/xóa mềm ca): PHẢI gửi thành "đề xuất" kèm
-//    NGÀY HIỆU LỰC (một thứ Hai, ít nhất 2 tuần sau) - không áp dụng ngay.
-//    Trước khi cho lưu, phải thỏa: các ca còn lại (sau khi áp dụng) phủ kín
-//    từ giờ mở cửa đến giờ đóng cửa, KHÔNG được có khoảng trống; 2 ca liền
-//    nhau được phép đè lên nhau tối đa 30 phút để bàn giao ca (không bắt
-//    buộc phải đè). Khi lưu, hệ thống tự gửi thông báo cho mọi nhân viên/
-//    quản lý biết trước, và một job chạy mỗi ngày sẽ tự áp dụng đúng vào
-//    ngày hiệu lực - nút Lưu chỉ bật được khi mọi điều kiện trên đã thỏa.
-//
-// Dữ liệu: ad_xem_calam / ad_luu_gio_hoatdong / ad_de_xuat_doi_ca /
-//          ad_huy_dexuat_ca (xem 29_thaydoi_calam.sql).
 import 'package:flutter/material.dart';
 
-import '../for_all/app_style.dart';
-import '../for_all/AppSession.dart';
-import '../for_all/leave_shift_widgets.dart';
+import '../for_all/fa_app_style.dart';
+import '../for_all/fa_app_session.dart';
+import '../for_all/fa_widget_nghiphep_passca.dart';
 
 /// Một dòng ca làm đang chỉnh sửa trên màn hình (chưa chắc đã lưu).
 class _CaDraft {
@@ -34,10 +19,6 @@ class _CaDraft {
   TimeOfDay batdau;
   TimeOfDay ketthuc;
   double hesoca;
-  // So nguoi toi thieu can co moi lan ca nay duoc xep - dung rieng cho
-  // chuc nang "Xep lich tu dong", sua truc tiep (khong qua de xuat vi
-  // khong lam xao tron lich da dang ky). Chi ap dung voi ca DA TON TAI
-  // (ca moi dang de xuat thi chua co trong bang calam de luu).
   int soNguoiToiThieu;
   bool xoa;
   final bool isNew;

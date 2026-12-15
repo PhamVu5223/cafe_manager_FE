@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../for_all/app_style.dart';
-import '../for_all/AppSession.dart';
+import '../for_all/fa_app_style.dart';
+import '../for_all/fa_app_session.dart';
 
 /// Quản lý: xem danh sách nhân viên.
 class StaffListPage extends StatefulWidget {
@@ -180,6 +180,8 @@ class _StaffListPageState extends State<StaffListPage> {
                 row('Ngày bổ nhiệm', ngayVN('${n['ngaybonhiem']}')),
               if (n['trangthai'] == 'vo_hieu')
                 row('Trạng thái', 'Đã vô hiệu hóa'),
+              if (n['trangthai'] != 'vo_hieu' && n['ngay_cuoi_lam'] != null)
+                row('Làm việc đến', '${ngayVN('${n['ngay_cuoi_lam']}')} (sau đó vô hiệu)'),
               if (widget.canRequestDelete &&
                   n['vaitro'] == 'nhan_vien' &&
                   n['trangthai'] != 'vo_hieu') ...[

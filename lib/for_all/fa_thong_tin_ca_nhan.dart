@@ -1,4 +1,6 @@
 // lib/profile_page.dart
+// ĐỔI TÊN FILE NÀY THÀNH: dc_profile_page.dart (thư mục for_all/) - dùng
+// Refactor > Rename trong Android Studio để tự sửa mọi import liên quan.
 //
 // THÔNG TIN CÁ NHÂN (mọi vai trò): xem, sửa họ tên / giới tính, đổi mật khẩu
 // và ĐĂNG KÝ / ĐỔI EMAIL. Email dùng để tự đặt lại mật khẩu khi quên (không cần admin):
@@ -9,9 +11,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'app_style.dart';
-import 'AppSession.dart';
-import 'change_password_page.dart';
+import 'fa_app_style.dart';
+import 'fa_app_session.dart';
+import 'fa_doi_mat_khau.dart';
 
 /// Thông tin cá nhân (mọi vai trò): xem, sửa họ tên / giới tính, đổi mật khẩu.
 /// Sửa xong thì cập nhật luôn vào map [user] của phiên đăng nhập.

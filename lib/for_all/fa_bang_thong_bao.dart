@@ -3,14 +3,14 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../admin/admin_delete_requests_page.dart';
-import '../admin/admin_password_requests_page.dart';
-import 'app_style.dart';
-import 'AppSession.dart';
-import '../nhan_vien/leave_shift_page.dart';
-import '../quan_ly/manager_leave_page.dart';
-import '../quan_ly/shift_assign_page.dart';
-import '../nhan_vien/shift_register_page.dart';
+import '../admin/ad_yeu_cau_xoa.dart';
+import '../admin/ad_yeu_cau_doi_mat_khau.dart';
+import 'fa_app_style.dart';
+import 'fa_app_session.dart';
+import '../nhan_vien/nv_trang_nghiphep_passca.dart';
+import '../quan_ly/ql_duyet_nghiphep.dart';
+import '../quan_ly/ql_chot_ca_lam.dart';
+import '../nhan_vien/nv_dang_ky_lich_lam.dart';
 
 /// Mở hộp thông báo nhỏ ngay dưới chuông (góc trên bên phải).
 /// Bấm ra ngoài hộp để đóng.

@@ -8,18 +8,49 @@ class AppSession {
   static String sdt = '';
   static String password = '';
 
-  /// Khóa điều hướng dùng chung, gắn vào MaterialApp (main.dart) để có thể
-  /// chuyển về màn hình đăng nhập mà không cần BuildContext khi hết phiên.
+
   static final navigatorKey = GlobalKey<NavigatorState>();
 
-  /// main.dart gán hàm này đúng 1 lần: đưa người dùng về lại LoginPage khi
-  /// phiên hết hạn do không thao tác.
   static VoidCallback? onHetPhien;
 
   static void clear() {
     sdt = '';
     password = '';
     dungTheoDoiPhien();
+  }
+
+  // ---------------------------------------------------------------------
+  // Giữ phiên khi tải lại trang (F5) / mở lại app: lưu SĐT + TOKEN (không
+  // phải mật khẩu thật) vào SharedPreferences.
+  // ---------------------------------------------------------------------
+  static const _khoaSdtPhien = 'phien_sdt_da_luu';
+  static const _khoaTokenPhien = 'phien_token_da_luu';
+
+  /// Gọi ngay sau khi đăng nhập thành công (hoặc đổi mật khẩu/token mới)
+  /// để lần sau tải lại trang không phải đăng nhập lại.
+  static Future<void> luuPhien() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_khoaSdtPhien, sdt);
+    await p.setString(_khoaTokenPhien, password);
+  }
+
+  /// Xóa phiên đã lưu (đăng xuất, hết phiên do không thao tác, hoặc token
+  /// không còn hiệu lực khi kiểm tra lúc khởi động).
+  static Future<void> xoaPhienDaLuu() async {
+    final p = await SharedPreferences.getInstance();
+    await p.remove(_khoaSdtPhien);
+    await p.remove(_khoaTokenPhien);
+  }
+
+  /// Đọc phiên đã lưu từ lần trước, nếu có. `startup_gate.dart` dùng để
+  /// kiểm tra lại với server trước khi khôi phục - KHÔNG tự tin dùng ngay,
+  /// vì token có thể đã hết hạn (30 ngày) hoặc bị thu hồi.
+  static Future<(String sdt, String token)?> docPhienDaLuu() async {
+    final p = await SharedPreferences.getInstance();
+    final s = p.getString(_khoaSdtPhien);
+    final t = p.getString(_khoaTokenPhien);
+    if (s == null || s.isEmpty || t == null || t.isEmpty) return null;
+    return (s, t);
   }
 
   /// Đăng xuất "đúng cách": báo server thu hồi mã phiên (token) hiện tại
@@ -45,6 +76,7 @@ class AppSession {
         // bình thường ở phía app.
       }
     }
+    await xoaPhienDaLuu(); // không để F5 sau đó tự đăng nhập lại
     clear();
   }
 
@@ -90,10 +122,6 @@ class AppSession {
     _henGio = Timer(thoiGianKhongHoatDong, () {
       _henGio = null;
       final dangDangNhap = sdt.isNotEmpty;
-      // Hết phiên do không thao tác: cũng thu hồi token như đăng xuất
-      // thủ công, nhưng không chờ kết quả (fire-and-forget) để không
-      // làm chậm việc quay về màn hình đăng nhập.
-      // ignore: discarded_futures
       dangXuat();
       if (dangDangNhap) onHetPhien?.call();
     });

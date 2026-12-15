@@ -1,9 +1,10 @@
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../for_all/app_style.dart';
-import '../for_all/AppSession.dart';
-import 'disable_dialog.dart';
+import '../for_all/fa_app_style.dart';
+import '../for_all/fa_app_session.dart';
+import 'ad_chon_thoi_diem_vo_hieu_hoa.dart';
 
 class AdminAccountsPage extends StatefulWidget {
   const AdminAccountsPage({super.key});
@@ -18,14 +19,11 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
   String? _error;
   String _q = '';
 
-  // Chỉ 1 admin duy nhất trong hệ thống -> không cho đổi vai trò thành
-  // admin qua màn hình này.
+  // Chỉ 1 admin duy nhất trong hệ thống
   static const _roles = ['quan_ly', 'nhan_vien'];
   static const _defaultPw = '123456';
 
-  // Danh sách vai trò (công việc, do admin tự đặt - Trưởng ca, Thử việc...)
-  // ở trang "Cài đặt vai trò", tải 1 lần khi cần mở hộp thoại đổi vai trò
-  // - KHÔNG phải vai trò hệ thống (phân quyền, cố định, đổi mục bên trên).
+
   List<Map<String, dynamic>>? _dsPhanLoai;
   Future<List<Map<String, dynamic>>> _layDsPhanLoai() async {
     if (_dsPhanLoai != null) return _dsPhanLoai!;

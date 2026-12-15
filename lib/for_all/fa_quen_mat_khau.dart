@@ -1,19 +1,9 @@
-// lib/forgot_password_page.dart
-//
-// QUÊN MẬT KHẨU
-// Có 2 cách tùy tài khoản đã đăng ký email hay chưa (server tự quyết định):
-//   - ĐÃ có email : gửi mã 6 số về email -> nhập mã + mật khẩu mới -> đổi ngay, KHÔNG cần admin.
-//   - CHƯA có email: gửi yêu cầu cho admin cấp lại mật khẩu 123456 (như trước).
-// Các hàm công khai (login_page.dart đang dùng):
-//   showWrongPasswordDialog : hộp thoại "đăng nhập sai, bạn quên mật khẩu?"
-//   showForgotPasswordDialog: hộp thoại quên mật khẩu nhiều bước
-// Hàm server: quenmk_bat_dau, quenmk_xacnhan (xem 19_email_mat_khau.sql).
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'app_style.dart';
+import 'fa_app_style.dart';
 
 /// Hộp thoại 1: hiện khi đăng nhập sai. Hỏi người dùng có quên mật khẩu không.
 Future<void> showWrongPasswordDialog(BuildContext context,

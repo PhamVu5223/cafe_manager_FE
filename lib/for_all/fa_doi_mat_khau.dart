@@ -1,11 +1,10 @@
-// lib/change_password_page.dart
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'app_style.dart';
-import 'AppSession.dart';
-import 'login_page.dart';
-import 'leave_shift_widgets.dart'; // confirmDialog() - hỏi xác nhận trước khi đăng xuất
+import 'fa_app_style.dart';
+import 'fa_app_session.dart';
+import 'fa_trang_dang_nhap.dart';
+import 'fa_widget_nghiphep_passca.dart'; // confirmDialog() - hỏi xác nhận trước khi đăng xuất
 
 /// Tự đổi mật khẩu (mọi vai trò).
 /// forced = true: dùng khi admin cấp mật khẩu tạm / tài khoản mới, bắt buộc đổi

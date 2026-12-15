@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../for_all/app_style.dart';
-import '../for_all/AppSession.dart';
-import '../for_all/leave_shift_widgets.dart';
-import '../for_all/week_grid.dart';
+import '../for_all/fa_app_style.dart';
+import '../for_all/fa_app_session.dart';
+import '../for_all/fa_widget_nghiphep_passca.dart';
+import '../for_all/fa_bang_dang_luoi.dart';
+
 
 class SchedulePage extends StatefulWidget {
   const SchedulePage({super.key});
@@ -122,9 +123,6 @@ class _SchedulePageState extends State<SchedulePage> {
     }
   }
 
-  /// Những người hiển thị trong một ô (ngày, ca) - có thể nhiều người cùng ca.
-  /// Màu tên giống quy ước ở trang đăng ký/phân công: cam = chờ chốt, xanh =
-  /// đã chốt; riêng tên của chính mình luôn tô màu chính (primary) và in đậm.
   List<GridPerson> _people(String day, String maca) {
     final d = _data;
     if (d == null) return const [];
@@ -348,7 +346,6 @@ class _SchedulePageState extends State<SchedulePage> {
   }
 }
 
-/// Chấm màu + chữ chú thích (giống trang đăng ký/phân công lịch).
 class _Dot extends StatelessWidget {
   const _Dot(this.color, this.text);
   final Color color;

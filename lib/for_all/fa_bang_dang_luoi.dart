@@ -1,9 +1,11 @@
-
 import 'package:flutter/material.dart';
 
-import 'app_style.dart';
-import 'leave_shift_widgets.dart';
+import 'fa_app_style.dart';
+import 'fa_widget_nghiphep_passca.dart';
 
+/// Một tên hiển thị trong ô: chữ gì, màu gì, có in đậm (ví dụ: chính mình) không.
+/// - faded: tên bị "xóa tạm" -> hiện mờ và gạch ngang (chưa xóa thật, còn khôi phục được).
+/// - onTap: chạm trực tiếp vào tên (ví dụ: quản lý bật/tắt xóa tạm). null = không chạm được.
 class GridPerson {
   const GridPerson(this.name, this.color,
       {this.bold = false, this.faded = false, this.onTap, this.icon});

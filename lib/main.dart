@@ -1,9 +1,11 @@
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'for_all/app_style.dart';
-import 'for_all/AppSession.dart';
-import 'for_all/login_page.dart';
+import 'for_all/fa_app_style.dart';
+import 'for_all/fa_app_session.dart';
+import 'for_all/fa_trang_dang_nhap.dart';
+import 'startup_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -45,7 +47,9 @@ class MyApp extends StatelessWidget {
         onPointerDown: (_) => AppSession.baoCoHoatDong(),
         child: child!,
       ),
-      home: const LoginPage(),
+      // StartupGate tự kiểm tra có phiên đã lưu (F5/mở lại app) không
+      // trước khi quyết định vào thẳng app hay về màn hình đăng nhập.
+      home: const StartupGate(),
     );
   }
 }

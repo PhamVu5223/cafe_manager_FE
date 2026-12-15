@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../for_all/app_style.dart';
-import '../for_all/AppSession.dart';
+import '../for_all/fa_app_style.dart';
+import '../for_all/fa_app_session.dart';
 
-/// Admin: xử lý yêu cầu cấp lại mật khẩu (quên mật khẩu).
-/// Đây là cách duy nhất admin đặt lại mật khẩu cho người khác: chỉ khi họ gửi yêu cầu,
-/// và luôn về mật khẩu mặc định 123456.
 class AdminPasswordRequestsPage extends StatefulWidget {
   const AdminPasswordRequestsPage({super.key});
 

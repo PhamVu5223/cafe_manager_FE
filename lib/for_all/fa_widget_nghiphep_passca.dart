@@ -1,9 +1,8 @@
-
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'app_style.dart';
-import 'AppSession.dart';
+import 'fa_app_style.dart';
+import 'fa_app_session.dart';
 
 const kGreen = Color(0xFF2E7D32);
 const kAmber = Color(0xFFEF6C00);

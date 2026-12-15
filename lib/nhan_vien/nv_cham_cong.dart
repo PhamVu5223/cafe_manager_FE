@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../for_all/app_style.dart';
-import '../for_all/AppSession.dart';
+import '../for_all/fa_app_style.dart';
+import '../for_all/fa_app_session.dart';
 
-/// 'HH:mm:ss' hoặc 'HH:mm' (giờ Postgres trả về) -> 'HH:mm'
 String _gioHienThi(String? gio) {
   if (gio == null || gio.isEmpty) return '--:--';
   final p = gio.split(':');

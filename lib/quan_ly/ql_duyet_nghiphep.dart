@@ -1,10 +1,10 @@
-// lib/manager_leave_page.dart
 import 'package:flutter/material.dart';
 
-import '../for_all/app_style.dart';
-import '../for_all/AppSession.dart';
-import '../for_all/leave_shift_widgets.dart';
+import '../for_all/fa_app_style.dart';
+import '../for_all/fa_app_session.dart';
+import '../for_all/fa_widget_nghiphep_passca.dart';
 
+/// Quản lý: duyệt nghỉ phép và xem các yêu cầu pass ca của nhân viên.
 class ManagerLeavePage extends StatelessWidget {
   /// initialTab: 0 = Duyệt nghỉ phép, 1 = Pass ca (dùng khi mở từ thông báo).
   const ManagerLeavePage({super.key, this.initialTab = 0});

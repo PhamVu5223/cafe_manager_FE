@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../for_all/app_style.dart';
+import '../for_all/fa_app_style.dart';
 
 /// Kết quả chọn. ngayCuoi = null nghĩa là vô hiệu hóa ngay lập tức.
 class DisableChoice {

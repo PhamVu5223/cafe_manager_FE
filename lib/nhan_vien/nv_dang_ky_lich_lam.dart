@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-      import '../for_all/app_style.dart';
-      import '../for_all/AppSession.dart';
-      import '../for_all/leave_shift_widgets.dart';
-      import '../for_all/week_grid.dart';
+import '../for_all/fa_app_style.dart';
+import '../for_all/fa_app_session.dart';
+import '../for_all/fa_widget_nghiphep_passca.dart';
+import '../for_all/fa_bang_dang_luoi.dart';
 
 class ShiftRegisterPage extends StatefulWidget {
   const ShiftRegisterPage({super.key});
@@ -24,10 +24,8 @@ class _ShiftRegisterPageState extends State<ShiftRegisterPage> {
   List<Map<String, dynamic>> _ca = [];
   List<Map<String, dynamic>> _dangKy = []; // đăng ký của RIÊNG MÌNH
 
-  /// 'yyyy-MM-dd|maca' -> trạng thái đã lưu trên server của RIÊNG MÌNH
   Map<String, String> _mine = {};
 
-  /// Các ca mình đang chọn trên màn hình (gồm cả ca đã lưu và ca mới chọn)
   final Set<String> _draft = {};
 
   @override

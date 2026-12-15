@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../for_all/app_style.dart';
-import '../for_all/AppSession.dart';
-import 'disable_dialog.dart';
-import '../for_all/leave_shift_widgets.dart';
+import '../for_all/fa_app_style.dart';
+import '../for_all/fa_app_session.dart';
+import 'ad_chon_thoi_diem_vo_hieu_hoa.dart';
+import '../for_all/fa_widget_nghiphep_passca.dart';
+
+
 class AdminDeleteRequestsPage extends StatefulWidget {
   const AdminDeleteRequestsPage({super.key});
 
@@ -107,18 +109,35 @@ class _AdminDeleteRequestsPageState extends State<AdminDeleteRequestsPage> {
   }
 
   Future<void> _handle(Map<String, dynamic> y, bool agree) async {
-    final note = await _confirm(y, agree: agree);
-    if (note == null || !mounted) return;
+    String? note;
+    String? ngayCuoi; // ngày làm việc cuối cùng nếu admin chọn hẹn (null = ngay lập tức)
+    if (agree && y['con_tai_khoan'] == true) {
+      // Đồng ý xóa: cho admin chọn vô hiệu ngay hoặc hẹn đến hết một ngày
+      final c = await showDisableDialog(context,
+          name: '${y['ten']}', phone: '${y['sdt']}', title: 'Đồng ý vô hiệu hóa?');
+      if (c == null || !mounted) return;
+      ngayCuoi = c.iso;
+      note = '';
+    } else {
+      note = await _confirm(y, agree: agree);
+      if (note == null || !mounted) return;
+    }
     setState(() => _busy = true);
     try {
       await callRpc('ad_xuly_yeucau_xoa', {
         'p_mayeucau': y['mayeucau'],
         'p_dongy': agree,
         'p_ghichu': note,
+        if (ngayCuoi != null) 'p_ngay_cuoi': ngayCuoi,
       });
       if (!mounted) return;
-      showMsg(context,
-          agree ? 'Đã vô hiệu hóa tài khoản ${y['ten']}.' : 'Đã từ chối yêu cầu.');
+      showMsg(
+          context,
+          !agree
+              ? 'Đã từ chối yêu cầu.'
+              : (ngayCuoi == null
+              ? 'Đã vô hiệu hóa tài khoản ${y['ten']}.'
+              : 'Đã hẹn vô hiệu hóa ${y['ten']} sau ngày ${ngayVN(ngayCuoi)}.'));
       await _load();
     } catch (e) {
       if (mounted) showMsg(context, errText(e));

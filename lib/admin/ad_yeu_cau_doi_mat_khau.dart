@@ -86,7 +86,7 @@ class _AdminPasswordRequestsPageState extends State<AdminPasswordRequestsPage> {
     }
   }
 
-  static const _defaultPw = '123456';
+  static const _defaultPw = 'do admin quy định';
 
   Future<void> _issue(Map<String, dynamic> y) async {
     final yes = await showDialog<bool>(
@@ -319,7 +319,7 @@ class _AdminPasswordRequestsPageState extends State<AdminPasswordRequestsPage> {
                         backgroundColor: AppStyle.primary),
                     onPressed: y['co_email'] == true ? null : () => _issue(y),
                     icon: const Icon(Icons.key, size: 18),
-                    label: const Text('Cấp lại mật khẩu 123456'),
+                    label: const Text('Cấp lại mật khẩu mặc định'),
                   ),
                 ),
                 const SizedBox(width: 8),

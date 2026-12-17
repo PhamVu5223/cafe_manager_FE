@@ -1,9 +1,20 @@
+// lib/nhan_vien/nv_cham_cong.dart
+//
+// CHẤM CÔNG
+//   - ChamCongPage   : nhân viên tự bấm "Chấm công vào/ra" cho ca hôm nay.
+//   - QlChamCongPage : quản lý/admin xem bảng chấm công toàn bộ nhân viên
+//                      theo 1 ngày, chạm vào một dòng để SỬA CÔNG.
+// Hàm server: nv_ca_hom_nay, nv_cham_cong_vao, nv_cham_cong_ra,
+//             ql_cham_cong_ngay, ql_sua_cham_cong, ql_ds_quen_cham_ra
+//             (xem 43_sua_cong_gioi_han_xep_lich.sql).
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../for_all/fa_app_style.dart';
 import '../for_all/fa_app_session.dart';
+import '../for_all/fa_app_style.dart';
+import '../for_all/fa_widget_nghiphep_passca.dart';
 
+/// 'HH:mm:ss' hoặc 'HH:mm' (giờ Postgres trả về) -> 'HH:mm'
 String _gioHienThi(String? gio) {
   if (gio == null || gio.isEmpty) return '--:--';
   final p = gio.split(':');
@@ -181,7 +192,7 @@ class _ChamCongPageState extends State<ChamCongPage> {
                   const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
                     color: _mauTrangThai(c['trangthai'] as String?)
-                        .withOpacity(0.12),
+                        .withAlpha(31),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
@@ -260,6 +271,9 @@ class _QlChamCongPageState extends State<QlChamCongPage> {
   String? _error;
   DateTime _ngay = DateTime.now();
 
+  /// Các ca đã qua mà quên chấm công ra (đang bị tính 0 đồng).
+  List<Map<String, dynamic>> _quen = [];
+
   @override
   void initState() {
     super.initState();
@@ -282,8 +296,12 @@ class _QlChamCongPageState extends State<QlChamCongPage> {
       });
       final ds =
       (res as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      final quen = asList(await callRpc('ql_ds_quen_cham_ra'));
       if (!mounted) return;
-      setState(() => _ds = ds);
+      setState(() {
+        _ds = ds;
+        _quen = quen;
+      });
     } catch (e) {
       if (mounted) setState(() => _error = errText(e));
     } finally {
@@ -301,6 +319,142 @@ class _QlChamCongPageState extends State<QlChamCongPage> {
     if (chon != null) {
       setState(() => _ngay = chon);
       _load();
+    }
+  }
+
+  /// Mở danh sách ca quên chấm công ra; chọn một ca thì nhảy tới ngày đó.
+  Future<void> _xemQuen() async {
+    final iso = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final q in _quen)
+              ListTile(
+                leading: const Icon(Icons.warning_amber, color: AppStyle.danger),
+                title: Text('${q['ten']} · ${_tenCa(q['maca'] as String?)}'),
+                subtitle: Text('${thuNgay('${q['ngaylam']}')} · '
+                    'vào ${_gioHienThi('${q['giovao']}')}, chưa có giờ ra'),
+                onTap: () => Navigator.pop(ctx, '${q['ngaylam']}'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (iso == null || !mounted) return;
+    setState(() => _ngay = DateTime.parse(iso));
+    _load();
+  }
+
+  TimeOfDay _gio(dynamic v) {
+    final p = '$v'.split(':');
+    return TimeOfDay(hour: int.parse(p[0]), minute: int.parse(p[1]));
+  }
+
+  String _chuoiGio(TimeOfDay t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  /// Hộp thoại sửa công: giờ vào, giờ ra và lý do. Chưa có giờ nào thì điền
+  /// sẵn giờ của ca. Server kiểm tra quyền, tuần đã trả lương và ghi nhật ký.
+  Future<void> _suaCong(Map<String, dynamic> c) async {
+    if (c['da_tra'] == true) {
+      showMsg(context, 'Tuần này đã trả lương, không sửa công được nữa.');
+      return;
+    }
+    var vao = _gio(c['giovao'] ?? c['giobatdau']);
+    var ra = _gio(c['giora'] ?? c['gioketthuc']);
+    final lydoCtl = TextEditingController();
+    String? loi;
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) {
+          Widget dongGio(String nhan, TimeOfDay gio, ValueChanged<TimeOfDay> doi) =>
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(nhan),
+                trailing: Text(_chuoiGio(gio),
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w700)),
+                onTap: () async {
+                  final t =
+                  await showTimePicker(context: ctx, initialTime: gio);
+                  if (t != null && ctx.mounted) setD(() => doi(t));
+                },
+              );
+
+          return AlertDialog(
+            title: Text('Sửa công: ${c['ten']}'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${_tenCa(c['maca'] as String?)} · ${ngayVN(_ngayIso)} · '
+                        '${_gioHienThi('${c['giobatdau']}')} - ${_gioHienThi('${c['gioketthuc']}')}',
+                    style: const TextStyle(color: AppStyle.soft, fontSize: 13),
+                  ),
+                  dongGio('Giờ vào', vao, (t) => vao = t),
+                  dongGio('Giờ ra', ra, (t) => ra = t),
+                  TextField(
+                    controller: lydoCtl,
+                    maxLength: 300,
+                    minLines: 1,
+                    maxLines: 3,
+                    decoration: InputDecoration(
+                      border: const OutlineInputBorder(),
+                      labelText: 'Lý do sửa',
+                      hintText: 'VD: quên bấm chấm công ra',
+                      errorText: loi,
+                    ),
+                  ),
+                  const Text(
+                    'Nhân viên sẽ nhận thông báo. Mỗi lần sửa đều được ghi lại.',
+                    style: TextStyle(color: AppStyle.soft, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Hủy')),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: AppStyle.primary),
+                onPressed: () {
+                  if (ra.hour * 60 + ra.minute <= vao.hour * 60 + vao.minute) {
+                    setD(() => loi = 'Giờ ra phải sau giờ vào');
+                  } else if (lydoCtl.text.trim().length < 5) {
+                    setD(() => loi = 'Ghi lý do, ít nhất 5 ký tự');
+                  } else {
+                    Navigator.pop(ctx, true);
+                  }
+                },
+                child: const Text('Lưu'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (ok != true || !mounted) return;
+
+    try {
+      await callRpc('ql_sua_cham_cong', {
+        'p_madangky': c['madangky'],
+        'p_giovao': _chuoiGio(vao),
+        'p_giora': _chuoiGio(ra),
+        'p_lydo': lydoCtl.text.trim(),
+      });
+      if (!mounted) return;
+      showMsg(context, 'Đã sửa công của ${c['ten']}');
+      await _load();
+    } catch (e) {
+      if (mounted) showMsg(context, errText(e));
     }
   }
 
@@ -333,6 +487,15 @@ class _QlChamCongPageState extends State<QlChamCongPage> {
               const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
             ),
           ),
+          if (_quen.isNotEmpty)
+            ListTile(
+              tileColor: const Color(0xFFFFF3E0),
+              leading: const Icon(Icons.warning_amber, color: AppStyle.danger),
+              title: Text('${_quen.length} ca quên chấm công ra'),
+              subtitle: const Text('Đang bị tính 0 đồng. Chạm để xem và sửa.'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _xemQuen,
+            ),
           Expanded(
             child: RefreshIndicator(
               onRefresh: _load,
@@ -369,24 +532,31 @@ class _QlChamCongPageState extends State<QlChamCongPage> {
   }
 
   Widget _dong(Map<String, dynamic> c) {
+    final sua = c['sua'] as Map?;
+    final homNay = isoOf(DateTime.now());
+    final suaDuoc = _ngayIso.compareTo(homNay) <= 0;
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       shape:
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       child: ListTile(
+        onTap: suaDuoc ? () => _suaCong(c) : null,
         title: Text('${c['ten']} · ${_tenCa(c['maca'] as String?)}',
             style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Text(
-          c['giovao'] != null
+          (c['giovao'] != null
               ? 'Vào ${_gioHienThi('${c['giovao']}')}'
               '${c['giora'] != null ? ' · Ra ${_gioHienThi('${c['giora']}')}' : ''}'
               '${c['sogiolam'] != null ? ' · ${c['sogiolam']} giờ' : ''}'
-              : 'Giờ ca: ${_gioHienThi('${c['giobatdau']}')} - ${_gioHienThi('${c['gioketthuc']}')}',
+              : 'Giờ ca: ${_gioHienThi('${c['giobatdau']}')} - ${_gioHienThi('${c['gioketthuc']}')}') +
+              (sua != null
+                  ? '\nĐã sửa bởi ${sua['nguoi'] ?? '(không rõ)'}: ${sua['lydo']}'
+                  : ''),
         ),
         trailing: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
-            color: _mauTrangThai(c['trangthai'] as String?).withOpacity(0.12),
+            color: _mauTrangThai(c['trangthai'] as String?).withAlpha(31),
             borderRadius: BorderRadius.circular(20),
           ),
           child: Text(

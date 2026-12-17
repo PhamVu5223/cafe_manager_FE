@@ -148,12 +148,11 @@ class _ThangTabState extends State<_ThangTab> {
     if (_ds.isEmpty) return const EmptyNote('Chưa có dữ liệu trong tháng này');
 
     num tongGio = 0, tongNhan = 0;
-    int tongDiTre = 0, tongVeSom = 0, tongVang = 0;
+    int tongDiTre = 0, tongVang = 0;
     for (final n in _ds) {
       tongGio += n['tong_gio'] as num;
       tongNhan += n['tong_nhan'] as num;
       tongDiTre += n['so_di_tre'] as int;
-      tongVeSom += n['so_ve_som'] as int;
       tongVang += n['so_vang'] as int;
     }
 

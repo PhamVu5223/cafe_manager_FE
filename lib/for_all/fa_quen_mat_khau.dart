@@ -180,7 +180,7 @@ class _ForgotDialogState extends State<_ForgotDialog> {
           'Đã gửi yêu cầu',
           'Nếu số điện thoại thuộc một tài khoản nhân viên hoặc quản lý chưa đăng ký email, '
               'yêu cầu đã được chuyển đến admin.\n\n'
-              'Hãy liên hệ admin để được cấp lại mật khẩu 123456, đăng nhập rồi đặt mật khẩu mới. '
+              'Hãy liên hệ admin để được cấp lại mật khẩu mặc định, đăng nhập rồi đặt mật khẩu mới. '
               'Bạn nên thêm email trong Thông tin cá nhân để lần sau tự đặt lại được.',
         );
       case _Step.code:

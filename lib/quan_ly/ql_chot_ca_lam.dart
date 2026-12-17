@@ -327,10 +327,16 @@ class _ShiftAssignPageState extends State<ShiftAssignPage> {
   /// Phải lưu xong các thay đổi rồi mới chốt được.
   Widget _bottomBar() {
     final hasDel = _toDel.isNotEmpty;
-    final canChot = !_busy && !hasDel && _soDuKien > 0;
+    final canChot = !_busy &&
+        !hasDel &&
+        (_soDuKien > 0 || _trangThai == 'du_kien');
     final chotLabel = _soDuKien > 0
         ? 'Chốt lịch ($_soDuKien ca)'
-        : (_trangThai == 'da_chot' ? 'Đã chốt' : 'Chưa có ca để chốt');
+        : switch (_trangThai) {
+      'da_chot' => 'Đã chốt',
+      'du_kien' => 'Chốt lịch',
+      _ => 'Chưa có ca để chốt',
+    };
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),

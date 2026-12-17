@@ -67,7 +67,7 @@ class WeekGrid extends StatelessWidget {
         // "fill" (thay vì "top"): mỗi ô tự giãn CAO BẰNG hàng của nó, để màu
         // nền và nội dung căn giữa phủ hết cả hàng - kể cả khi hàng bị "kéo
         // xuống" cao hơn do ô bên cạnh có nhiều người (ví dụ 7 người).
-        defaultVerticalAlignment: TableCellVerticalAlignment.fill,
+        defaultVerticalAlignment: TableCellVerticalAlignment.intrinsicHeight,
         children: [
           _headerRow(),
           for (final k in ca) _caRow(k),

@@ -20,10 +20,7 @@ class _ShiftRegisterPageState extends State<ShiftRegisterPage> {
   String _tuNgay = '';
   String _denNgay = '';
   String _trangThai = 'trong'; // trong | du_kien | da_chot (cả tuần)
-  int _toi = 0; // mã nhân sự của mình
   List<Map<String, dynamic>> _ca = [];
-  List<Map<String, dynamic>> _dangKy = []; // đăng ký của RIÊNG MÌNH
-
   Map<String, String> _mine = {};
 
   final Set<String> _draft = {};
@@ -69,9 +66,7 @@ class _ShiftRegisterPageState extends State<ShiftRegisterPage> {
         _tuNgay = '${m['tu_ngay']}';
         _denNgay = '${m['den_ngay']}';
         _trangThai = '${m['trangthai']}';
-        _toi = toi;
         _ca = asList(m['ca']);
-        _dangKy = dk;
         _mine = mine;
         _draft
           ..clear()

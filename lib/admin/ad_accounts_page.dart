@@ -21,7 +21,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
 
   // Chỉ 1 admin duy nhất trong hệ thống
   static const _roles = ['quan_ly', 'nhan_vien'];
-  static const _defaultPw = '123456';
+  static const _defaultPw = 'do admin quy định';
 
 
   List<Map<String, dynamic>>? _dsPhanLoai;

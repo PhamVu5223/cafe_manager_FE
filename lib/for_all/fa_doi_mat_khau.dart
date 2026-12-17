@@ -1,8 +1,10 @@
+// lib/for_all/fa_doi_mat_khau.dart
+// Trang tự đổi mật khẩu. Đi cùng 41_siet_mat_khau_phien.sql.
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'fa_app_style.dart';
 import 'fa_app_session.dart';
+import 'fa_app_style.dart';
 import 'fa_trang_dang_nhap.dart';
 import 'fa_widget_nghiphep_passca.dart'; // confirmDialog() - hỏi xác nhận trước khi đăng xuất
 
@@ -27,10 +29,6 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
   bool _loading = false;
   String? _error;
 
-  /// Đang bắt buộc đổi (mật khẩu tạm/mặc định): lấy luôn mật khẩu vừa đăng nhập,
-  /// không bắt nhập lại. Đổi tự nguyện thì dùng ô "Mật khẩu hiện tại".
-  String get _current => widget.forced ? AppSession.password : _curCtl.text;
-
   @override
   void dispose() {
     _curCtl.dispose();
@@ -46,18 +44,20 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
       _error = null;
     });
     try {
+      // Đổi tự nguyện: kiểm tra mật khẩu hiện tại trước (server đếm số lần sai).
+      // Bắt buộc đổi: vừa đăng nhập xong nên dùng luôn phiên đang có.
+      if (!widget.forced && !await _xacNhanMatKhauCu()) return;
+
       await Supabase.instance.client.rpc('tk_doi_matkhau', params: {
         'p_sdt': AppSession.sdt,
-        'p_password': _current,
+        'p_password': AppSession.password, // mã phiên, không phải mật khẩu
         'p_matkhau_moi': _newCtl.text,
       });
-      // Lưu ý: phiên đang dùng mã phiên (token) do server cấp khi đăng
-      // nhập, KHÔNG phải mật khẩu thật, nên không cần (và không được)
-      // gán mật khẩu mới vào đây - token vẫn còn hiệu lực bình thường
-      // dù mật khẩu đã đổi, không bị ảnh hưởng.
+      // Server đã đăng xuất mọi thiết bị khác; phiên của máy này vẫn dùng tiếp.
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Đã đổi mật khẩu')));
+          .showSnackBar(const SnackBar(
+          content: Text('Đã đổi mật khẩu, các thiết bị khác đã đăng xuất')));
       if (widget.forced && widget.next != null) {
         Navigator.pushReplacement(
           context,
@@ -70,11 +70,40 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
       final m = errText(e);
       if (mounted) {
         setState(() => _error =
-        m.contains('Sai thong tin') ? 'Mật khẩu hiện tại không đúng' : m);
+        m.contains('Sai thong tin')
+            ? 'Phiên đăng nhập đã hết hạn, hãy đăng nhập lại'
+            : m);
       }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  /// Kiểm tra mật khẩu hiện tại bằng login_staff, là nơi duy nhất trên server
+  /// nhận mật khẩu thật và khóa tạm sau 5 lần sai. Đúng thì chuyển sang mã phiên
+  /// mới và thu hồi mã cũ. Sai thì hiện lỗi và trả về false.
+  Future<bool> _xacNhanMatKhauCu() async {
+    final client = Supabase.instance.client;
+    final res = await client.rpc('login_staff', params: {
+      'p_sdt': AppSession.sdt,
+      'p_password': _curCtl.text,
+    });
+    final token = res is Map ? res['phien_token'] : null;
+    if (token is! String || token.isEmpty) {
+      if (mounted) setState(() => _error = 'Mật khẩu hiện tại không đúng');
+      return false;
+    }
+
+    final tokenCu = AppSession.password;
+    AppSession.password = token;
+    await AppSession.luuPhien();
+    try {
+      await client.rpc('dang_xuat',
+          params: {'p_sdt': AppSession.sdt, 'p_password': tokenCu});
+    } catch (_) {
+      // Không sao: đổi mật khẩu xong server cũng xóa mã cũ.
+    }
+    return true;
   }
 
   InputDecoration _field(String label, {bool toggle = false}) {
@@ -207,7 +236,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                                 return 'Mật khẩu mới phải từ 6 ký tự';
                               }
                               if (v.length > 72) return 'Tối đa 72 ký tự';
-                              if (v == _current) {
+                              if (!widget.forced && v == _curCtl.text) {
                                 return 'Mật khẩu mới phải khác mật khẩu cũ';
                               }
                               return null;

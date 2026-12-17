@@ -12,7 +12,6 @@ class _CaDraft {
     required this.ketthuc,
     required this.hesoca,
     this.soNguoiToiThieu = 1,
-    this.xoa = false,
     this.isNew = false,
   });
   String maca;
@@ -20,7 +19,7 @@ class _CaDraft {
   TimeOfDay ketthuc;
   double hesoca;
   int soNguoiToiThieu;
-  bool xoa;
+  bool xoa = false;
   final bool isNew;
 }
 
@@ -209,12 +208,6 @@ class _AdminShiftTypesPageState extends State<AdminShiftTypesPage> {
     });
   }
 
-  Future<void> _pickTime(_CaDraft r, {required bool isStart}) async {
-    final picked =
-    await showTimePicker(context: context, initialTime: isStart ? r.batdau : r.ketthuc);
-    if (picked == null) return;
-    setState(() => isStart ? r.batdau = picked : r.ketthuc = picked);
-  }
 
   Future<void> _saveDeXuat() async {
     final loi = _validate();

@@ -108,6 +108,7 @@ class _LoginPageState extends State<LoginPage> {
       AppSession.batDauTheoDoiPhien(); // bắt đầu đếm 5 phút không thao tác
 
       // Mật khẩu tạm do admin cấp: bắt buộc đổi trước khi vào app
+      if (!mounted) return;
       final mustChange = user['phaidoimk'] == true && !disabled;
       Navigator.pushReplacement(
         context,

@@ -3,8 +3,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../for_all/fa_app_style.dart';
 import '../for_all/fa_app_session.dart';
+import '../for_all/fa_widget_nghiphep_passca.dart';
 
-/// Quản lý: xem danh sách nhân viên.
+/// Quản lý và admin: xem danh sách nhân viên, sửa lương theo giờ và phụ cấp
+/// mặc định của từng nhân viên.
 class StaffListPage extends StatefulWidget {
   /// true khi quản lý mở trang: hiện nút "Gửi yêu cầu xóa" ở chi tiết nhân viên.
   final bool canRequestDelete;
@@ -129,6 +131,92 @@ class _StaffListPageState extends State<StaffListPage> {
     }
   }
 
+  /// Sửa lương theo giờ và phụ cấp mặc định (chỉ với nhân viên, server cũng
+  /// kiểm tra lại). Thưởng, phạt và trạng thái trả lương của từng tuần vẫn
+  /// nằm ở trang Bảng lương.
+  Future<void> _suaLuong(Map<String, dynamic> n) async {
+    final luongCtl = TextEditingController(
+        text: '${((n['luongtheogio'] as num?) ?? 0).round()}');
+    final phucapCtl =
+        TextEditingController(text: '${((n['phucap'] as num?) ?? 0).round()}');
+    // Có vai trò (Trưởng ca, Thử việc...) thì phụ cấp đi theo vai trò đó,
+    // không sửa riêng từng người.
+    final tenPhanLoai = n['ten_phanloai'] as String?;
+    final formKey = GlobalKey<FormState>();
+    String? soKhongAm(String? v) {
+      final x = num.tryParse((v ?? '').trim());
+      return (x == null || x < 0) ? 'Số không hợp lệ' : null;
+    }
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Lương của ${n['tennhansu']}'),
+        content: SingleChildScrollView(
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: luongCtl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                      labelText: 'Lương theo giờ',
+                      helperText: 'Ca đã chấm công giữ mức lương cũ',
+                      helperMaxLines: 2,
+                      suffixText: 'đ/giờ'),
+                  validator: soKhongAm,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: phucapCtl,
+                  enabled: tenPhanLoai == null,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                      labelText: 'Phụ cấp mặc định mỗi tuần',
+                      helperText: tenPhanLoai != null
+                          ? 'Đang theo vai trò "$tenPhanLoai", admin sửa ở '
+                              'trang Cài đặt vai trò'
+                          : 'Tuần đã lưu ở Bảng lương giữ mức cũ',
+                      helperMaxLines: 3,
+                      suffixText: 'đ'),
+                  validator: soKhongAm,
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Hủy')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppStyle.primary),
+            onPressed: () {
+              if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
+            },
+            child: const Text('Lưu'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+
+    try {
+      await callRpc('ql_dat_luong', {
+        'p_manhansu': n['manhansu'],
+        'p_luongtheogio': num.parse(luongCtl.text.trim()),
+        'p_phucap': num.parse(phucapCtl.text.trim()),
+      });
+      if (!mounted) return;
+      showMsg(context, 'Đã lưu lương của ${n['tennhansu']}');
+      _load();
+    } catch (e) {
+      if (mounted) showMsg(context, errText(e));
+    }
+  }
+
   void _showDetail(Map<String, dynamic> n) {
     Widget row(String k, String v) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -150,12 +238,13 @@ class _StaffListPageState extends State<StaffListPage> {
 
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true, // đủ chỗ cho các nút trên màn hình nhỏ
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (sheetCtx) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -173,7 +262,7 @@ class _StaffListPageState extends State<StaffListPage> {
               row('Số điện thoại', '${n['sdt']}'),
               if (n['vaitro'] != 'admin') ...[
                 row('Lương theo giờ', '${vnd(n['luongtheogio'] as num)} đ'),
-                row('Phụ cấp', '${vnd(n['phucap'] as num)} đ'),
+                row('Phụ cấp', '${vnd(n['phucap'] as num)} đ/tuần'),
               ],
               row('Ngày vào làm', ngayVN('${n['ngayvaolam']}')),
               if (n['ngaybonhiem'] != null)
@@ -182,6 +271,22 @@ class _StaffListPageState extends State<StaffListPage> {
                 row('Trạng thái', 'Đã vô hiệu hóa'),
               if (n['trangthai'] != 'vo_hieu' && n['ngay_cuoi_lam'] != null)
                 row('Làm việc đến', '${ngayVN('${n['ngay_cuoi_lam']}')} (sau đó vô hiệu)'),
+              if (n['vaitro'] == 'nhan_vien') ...[
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: AppStyle.primary),
+                    onPressed: () {
+                      Navigator.pop(sheetCtx);
+                      _suaLuong(n);
+                    },
+                    icon: const Icon(Icons.payments_outlined),
+                    label: const Text('Sửa lương và phụ cấp'),
+                  ),
+                ),
+              ],
               if (widget.canRequestDelete &&
                   n['vaitro'] == 'nhan_vien' &&
                   n['trangthai'] != 'vo_hieu') ...[

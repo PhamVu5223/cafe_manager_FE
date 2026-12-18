@@ -60,16 +60,10 @@ class _PayrollPageState extends State<PayrollPage> {
     _load();
   }
 
-  // ---------- hộp thoại sửa lương 1 nhân viên ----------
+  // ---------- hộp thoại sửa khoản riêng trong tuần của 1 nhân viên ----------
+  // Lương theo giờ và phụ cấp mặc định sửa ở qa_danh_sach_nhan_su.dart.
   Future<void> _edit(Map<String, dynamic> n) async {
     String s(num v) => v.round().toString();
-    final luongCtl = TextEditingController(text: s(n['luongtheogio'] as num));
-    final phucapMacDinhCtl =
-    TextEditingController(text: s(n['phucap_macdinh'] as num));
-    // Có vai trò (Trưởng ca, Thử việc...) thì phụ cấp mặc định đi theo
-    // đúng vai trò, không sửa tay riêng từng người được nữa (đổi ở
-    // trang Cài đặt vai trò, hoặc đổi vai trò ở trang Nhân sự).
-    final tenPhanLoai = n['ten_phanloai'] as String?;
     final phucapTuanCtl = TextEditingController(text: s(n['phucap'] as num));
     final thuongCtl = TextEditingController(text: s(n['thuong'] as num));
     final phatCtl = TextEditingController(text: s(n['phat'] as num));
@@ -93,32 +87,14 @@ class _PayrollPageState extends State<PayrollPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Mức cố định (áp dụng mọi tuần từ nay)',
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppStyle.primary)),
-                  const SizedBox(height: 6),
-                  TextFormField(
-                    controller: luongCtl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                        labelText: 'Lương theo giờ', suffixText: 'đ/giờ'),
-                    validator: soKhongAm,
-                  ),
-                  TextFormField(
-                    controller: phucapMacDinhCtl,
-                    enabled: tenPhanLoai == null,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                        labelText: 'Phụ cấp mặc định mỗi tuần',
-                        helperText: tenPhanLoai != null
-                            ? 'Đang theo vai trò "$tenPhanLoai" - sửa ở trang '
-                            'Cài đặt vai trò'
-                            : 'Chỉ tính khi tuần đó có đi làm',
-                        suffixText: 'đ'),
-                    validator: soKhongAm,
-                  ),
+                  Text(
+                      'Lương ${vnd(n['luongtheogio'] as num)} đ/giờ · '
+                      'phụ cấp mặc định ${vnd(n['phucap_macdinh'] as num)} đ/tuần',
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w600, color: AppStyle.ink)),
+                  const SizedBox(height: 2),
+                  const Text('Muốn đổi hai mức này, vào danh sách nhân viên.',
+                      style: TextStyle(fontSize: 12, color: AppStyle.soft)),
                   const Divider(height: 28),
                   Text(
                       'Khoản riêng tuần ${dm(isoOf(_tuNgay!))} – ${dm(isoOf(_denNgay!))}',
@@ -183,12 +159,6 @@ class _PayrollPageState extends State<PayrollPage> {
     if (ok != true || !mounted) return;
 
     try {
-      // Mức cố định trên hồ sơ (chỉ gọi khi có gì đó để lưu luôn, kể cả không đổi).
-      await callRpc('ql_dat_luong', {
-        'p_manhansu': n['manhansu'],
-        'p_luongtheogio': num.parse(luongCtl.text),
-        'p_phucap': num.parse(phucapMacDinhCtl.text),
-      });
       // Khoản riêng của tuần đang xem.
       await callRpc('ql_dat_luongtuan', {
         'p_manhansu': n['manhansu'],
@@ -200,7 +170,7 @@ class _PayrollPageState extends State<PayrollPage> {
         'p_da_tra': daTra,
       });
       if (!mounted) return;
-      showMsg(context, 'Đã lưu lương của ${n['tennhansu']}');
+      showMsg(context, 'Đã lưu phiếu lương tuần của ${n['tennhansu']}');
       _load();
     } catch (e) {
       if (mounted) showMsg(context, errText(e));

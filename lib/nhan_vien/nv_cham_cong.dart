@@ -215,7 +215,7 @@ class _ChamCongPageState extends State<ChamCongPage> {
               Text(
                 'Vào lúc ${_gioHienThi('${c['giovao']}')}'
                     '${daRa ? '  ·  Ra lúc ${_gioHienThi('${c['giora']}')}' : ''}'
-                    '${c['sogiolam'] != null ? '  ·  ${c['sogiolam']} giờ' : ''}',
+                    '${c['sogiolam'] != null ? '  ·  tính ${c['sogiolam']} giờ công' : ''}',
                 style: const TextStyle(color: AppStyle.soft, fontSize: 13),
               ),
             ],

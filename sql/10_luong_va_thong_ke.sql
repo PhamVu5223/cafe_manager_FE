@@ -134,7 +134,10 @@ begin
   t0 := date_trunc('week', p_tuan_tu_ngay::timestamp)::date;
 
   for n in
-    select * from public.nhansu where vaitro = 'nhan_vien' order by tennhansu
+    -- Gom ca nguoi da doi vai tro nhung con cong hoac dong luong trong thoi gian nay
+    select * from public.nhansu
+    where vaitro = 'nhan_vien' or public._co_luong(manhansu, t0, t0 + 6)
+    order by tennhansu
   loop
     select * into r from public._tinh_luong_tuan(n.manhansu, t0);
     out_arr := out_arr || jsonb_build_object(
@@ -196,6 +199,8 @@ AS $function$
 declare
   u public.nhansu; t public.nhansu; t0 date; cu public.luongtuan;
   v_phucap numeric; v_thuong numeric; v_phat numeric; v_ghichu text; v_trangthai text;
+  r record;
+  homnay date := (now() at time zone 'Asia/Ho_Chi_Minh')::date;
 begin
   u := public._auth_nhansu(p_sdt, p_password);
   if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
@@ -204,20 +209,30 @@ begin
   end if;
   select * into t from public.nhansu where manhansu = p_manhansu;
   if t.manhansu is null then raise exception 'Khong tim thay nhan su'; end if;
-  if t.vaitro <> 'nhan_vien' then
-    raise exception 'Chi dieu chinh luong cho nhan vien';
+  if t.manhansu = u.manhansu then
+    raise exception 'Khong duoc tu sua luong cua minh, hay nho nguoi khac';
   end if;
   if p_tuan_tu_ngay is null then raise exception 'Thieu tuan can sua'; end if;
   t0 := date_trunc('week', p_tuan_tu_ngay::timestamp)::date;
+  if t.vaitro <> 'nhan_vien' and not public._co_luong(t.manhansu, t0, t0 + 6) then
+    raise exception 'Chi dieu chinh luong cho nhan vien';
+  end if;
 
   if p_phucap is not null and p_phucap < 0 then raise exception 'Phu cap khong hop le'; end if;
   if p_thuong is not null and p_thuong < 0 then raise exception 'Thuong khong hop le'; end if;
   if p_phat is not null and p_phat < 0 then raise exception 'Phat khong hop le'; end if;
 
   select * into cu from public.luongtuan
-  where manhansu = p_manhansu and tuan_tu_ngay = t0;
+  where manhansu = p_manhansu and tuan_tu_ngay = t0 for update;
 
-  if found then
+  if found and cu.trangthai = 'da_tra' then
+    raise exception 'Tuan nay da tra luong va da khoa, admin phai mo lai truoc khi sua';
+  end if;
+  if p_da_tra is true and t0 + 6 >= homnay then
+    raise exception 'Tuan nay chua ket thuc, chua danh dau da tra duoc';
+  end if;
+
+  if cu.maluongtuan is not null then
     v_phucap := coalesce(p_phucap, cu.phucap);
     v_thuong := coalesce(p_thuong, cu.thuong);
     v_phat := coalesce(p_phat, cu.phat);
@@ -238,6 +253,43 @@ begin
   on conflict (manhansu, tuan_tu_ngay) do update
     set phucap = excluded.phucap, thuong = excluded.thuong, phat = excluded.phat,
         ghichu = excluded.ghichu, trangthai = excluded.trangthai;
+
+  -- Tra luong: luu lai toan bo so lieu cua tuan va ghi nhat ky
+  if v_trangthai = 'da_tra' then
+    select * into r from public._tinh_luong_tuan(p_manhansu, t0);
+    update public.luongtuan set chot_luong = to_jsonb(r)
+    where manhansu = p_manhansu and tuan_tu_ngay = t0;
+    insert into public.luongtuan_nhatky (manhansu, tuan_tu_ngay, hanhdong, manhansu_lam, tong, lydo)
+    values (p_manhansu, t0, 'da_tra', u.manhansu, r.tong, v_ghichu);
+  end if;
+end;
+$function$;
+
+-- Admin mở lại tuần đã trả để sửa, phải ghi lý do, có nhật ký
+CREATE OR REPLACE FUNCTION public.ad_mo_lai_luong(p_sdt text, p_password text, p_manhansu integer, p_tuan_tu_ngay date, p_lydo text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+declare u public.nhansu; l public.luongtuan; r record; v_ly text := trim(coalesce(p_lydo, ''));
+begin
+  u := public._auth_nhansu(p_sdt, p_password);
+  if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
+  if u.vaitro <> 'admin' then raise exception 'Chi admin moi duoc mo lai tuan da tra luong'; end if;
+  if length(v_ly) < 5 then raise exception 'Hay ghi ly do (it nhat 5 ky tu)'; end if;
+  if length(v_ly) > 300 then raise exception 'Ly do toi da 300 ky tu'; end if;
+
+  select * into l from public.luongtuan
+  where manhansu = p_manhansu
+    and tuan_tu_ngay = date_trunc('week', p_tuan_tu_ngay::timestamp)::date for update;
+  if not found or l.trangthai <> 'da_tra' then raise exception 'Tuan nay chua danh dau da tra'; end if;
+
+  select * into r from public._tinh_luong_tuan(l.manhansu, l.tuan_tu_ngay);
+  insert into public.luongtuan_nhatky (manhansu, tuan_tu_ngay, hanhdong, manhansu_lam, tong, lydo)
+  values (l.manhansu, l.tuan_tu_ngay, 'mo_lai', u.manhansu, r.tong, v_ly);
+  update public.luongtuan set trangthai = 'chua_tra', chot_luong = null
+  where maluongtuan = l.maluongtuan;
 end;
 $function$;
 
@@ -272,7 +324,10 @@ begin
   d1 := (date_trunc('month', homnay::timestamp) + make_interval(months => p_thang))::date;
   d2 := (d1 + interval '1 month' - interval '1 day')::date;
 
-  for n in select * from public.nhansu where vaitro = 'nhan_vien' order by tennhansu loop
+  -- Gom ca nguoi da doi vai tro nhung con cong hoac dong luong trong thoi gian nay
+  for n in select * from public.nhansu
+           where vaitro = 'nhan_vien' or public._co_luong(manhansu, d1 - 6, d2)
+           order by tennhansu loop
     -- Luong/thuong/phat/phu cap + tong gio thuc te, VA ca so ca di tre/ve
     -- som/vang: cong don theo TUNG TUAN TRON VEN chong len thang nay (cung
     -- quy uoc "thang = cac tuan co it nhat 1 ngay trong thang" nhu man hinh
@@ -362,7 +417,8 @@ begin
     t0 := thu_hai_nay - (i * 7);
     v_gio := 0; v_tien_co_ban := 0; v_phucap := 0; v_thuong := 0; v_phat := 0;
 
-    for n in select manhansu from public.nhansu where vaitro = 'nhan_vien' loop
+    for n in select manhansu from public.nhansu
+             where vaitro = 'nhan_vien' or public._co_luong(manhansu, t0, t0 + 6) loop
       select * into r from public._tinh_luong_tuan(n.manhansu, t0);
       v_gio := v_gio + r.gio;
       v_tien_co_ban := v_tien_co_ban + r.tien_ca;
@@ -390,8 +446,25 @@ CREATE OR REPLACE FUNCTION public._tinh_luong_tuan(p_manhansu integer, t0 date, 
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-declare l public.luongtuan; n public.nhansu;
+declare
+  l public.luongtuan; n public.nhansu;
+  homnay date := (now() at time zone 'Asia/Ho_Chi_Minh')::date;
 begin
+  -- TUAN DA TRA: dung dung so lieu da luu luc tra, khong tinh lai
+  select * into l from public.luongtuan
+  where manhansu = p_manhansu and tuan_tu_ngay = t0;
+  if found and l.trangthai = 'da_tra' and l.chot_luong is not null then
+    select x.gio_dukien, x.tien_dukien, x.so_ca_dukien, x.gio, x.tien_ca, x.so_ca, x.so_ngay,
+           x.phucap, x.thuong, x.phat, x.tong_dukien, x.tong, x.trangthai, x.ghichu
+      into gio_dukien, tien_dukien, so_ca_dukien, gio, tien_ca, so_ca, so_ngay,
+           phucap, thuong, phat, tong_dukien, tong, trangthai, ghichu
+    from jsonb_to_record(l.chot_luong) as x(
+      gio_dukien numeric, tien_dukien numeric, so_ca_dukien int, gio numeric, tien_ca numeric,
+      so_ca int, so_ngay int, phucap numeric, thuong numeric, phat numeric,
+      tong_dukien numeric, tong numeric, trangthai text, ghichu text);
+    return;
+  end if;
+
   select * into n from public.nhansu where manhansu = p_manhansu;
 
   -- LUONG DU KIEN: tinh theo lich lam DA CHOT trong tuan (chotlich).
@@ -429,11 +502,26 @@ begin
     phucap := l.phucap; thuong := l.thuong; phat := l.phat;
     trangthai := l.trangthai; ghichu := l.ghichu;
   else
-    phucap := case when so_ca_dukien > 0 then n.phucap else 0 end;
+    -- Phu cap mac dinh: co di lam thi moi co. Tuan chua het thi tam tinh theo lich da chot
+    phucap := case when so_ca > 0 or (so_ca_dukien > 0 and t0 + 6 >= homnay)
+                   then n.phucap else 0 end;
     thuong := 0; phat := 0; trangthai := null; ghichu := null;
   end if;
 
   tong_dukien := tien_dukien + phucap + thuong - phat;
   tong := tien_ca + phucap + thuong - phat;
 end;
+$function$;
+
+-- Một người có công hoặc có dòng lương trong khoảng ngày không
+CREATE OR REPLACE FUNCTION public._co_luong(p_manhansu integer, p_tu date, p_den date)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+  select exists (select 1 from public.chamcong c join public.dangkycalam d on d.madangky = c.madangky
+                 where d.manhansu = p_manhansu and d.ngaylam between p_tu and p_den and d.trangthai <> 'da_huy')
+      or exists (select 1 from public.luongtuan l
+                 where l.manhansu = p_manhansu and l.tuan_tu_ngay between p_tu and p_den - 6);
 $function$;

@@ -7,7 +7,7 @@
 set search_path = public, extensions;
 set check_function_bodies = off;  -- hàm có thể gọi hàm nằm ở file sau
 
--- ---------- 25 HÀM NỘI BỘ: app không được gọi ----------
+-- ---------- 27 HÀM NỘI BỘ: app không được gọi ----------
 revoke all on function _auth_nhansu(text,text) from public, anon, authenticated;
 revoke all on function _auth_nhansu_any(text,text) from public, anon, authenticated;
 revoke all on function _chan_dk_khi_nghi() from public, anon, authenticated;
@@ -33,8 +33,10 @@ revoke all on function _vohieu_nhansu(integer,integer) from public, anon, authen
 revoke all on function _xoa_dem_dangnhap_sai(text) from public, anon, authenticated;
 revoke all on function job_nhac_lich(text) from public, anon, authenticated;
 revoke all on function job_vohieu_den_han() from public, anon, authenticated;
+revoke all on function _gio_trong_ca(time,time,time,time) from public, anon, authenticated;
+revoke all on function _co_luong(integer,date,date) from public, anon, authenticated;
 
--- ---------- 68 HÀM CHO APP GỌI ----------
+-- ---------- 69 HÀM CHO APP GỌI ----------
 -- Mỗi hàm tự kiểm tra mã phiên và vai trò bên trong.
 revoke all on function ad_dat_so_nguoi_ca(text,text,text,integer) from public, anon, authenticated;
 grant execute on function ad_dat_so_nguoi_ca(text,text,text,integer) to anon;
@@ -307,3 +309,7 @@ grant execute on function tk_thong_tin_hientai(text,text) to authenticated;
 revoke all on function tk_xacnhan_email(text,text,text) from public, anon, authenticated;
 grant execute on function tk_xacnhan_email(text,text,text) to anon;
 grant execute on function tk_xacnhan_email(text,text,text) to authenticated;
+
+revoke all on function ad_mo_lai_luong(text,text,integer,date,text) from public, anon, authenticated;
+grant execute on function ad_mo_lai_luong(text,text,integer,date,text) to anon;
+grant execute on function ad_mo_lai_luong(text,text,integer,date,text) to authenticated;

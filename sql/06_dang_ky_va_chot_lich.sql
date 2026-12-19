@@ -112,6 +112,7 @@ declare
 begin
   u := public._auth_nhansu(p_sdt, p_password);
   if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
+  if u.vaitro <> 'nhan_vien' then raise exception 'Chi nhan vien moi dang ky ca'; end if;
   if p_ca is null or jsonb_typeof(p_ca) <> 'array' then
     raise exception 'Du lieu lich khong hop le';
   end if;
@@ -265,7 +266,7 @@ begin
     'nhansu', coalesce((select jsonb_agg(jsonb_build_object(
             'manhansu', n.manhansu, 'ten', n.tennhansu, 'vaitro', n.vaitro)
             order by n.tennhansu)
-            from public.nhansu n where n.vaitro in ('nhan_vien', 'quan_ly') and n.trangthai = 'hoat_dong'), '[]'::jsonb),
+            from public.nhansu n where n.vaitro = 'nhan_vien' and n.trangthai = 'hoat_dong'), '[]'::jsonb),
     'dang_ky', coalesce((select jsonb_agg(jsonb_build_object(
             'madangky', d.madangky, 'ngaylam', d.ngaylam, 'maca', d.maca,
             'manhansu', d.manhansu, 'ten', n.tennhansu, 'trangthai', d.trangthai,
@@ -310,7 +311,8 @@ begin
     raise exception 'Ca khong ton tai hoac da ngung dung';
   end if;
   select * into v from public.nhansu where manhansu = p_manhansu;
-  if v.manhansu is null or v.vaitro not in ('nhan_vien', 'quan_ly') or v.trangthai <> 'hoat_dong' then
+  if v.vaitro = 'quan_ly' then raise exception 'Chi xep ca cho nhan vien, quan ly khong di ca'; end if;
+  if v.manhansu is null or v.vaitro <> 'nhan_vien' or v.trangthai <> 'hoat_dong' then
     raise exception 'Nhan su khong hop le';
   end if;
   if public._dang_nghi(v.manhansu, p_ngaylam) then

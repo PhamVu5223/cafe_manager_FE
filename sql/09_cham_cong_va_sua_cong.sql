@@ -74,6 +74,10 @@ begin
   if (v_hom_nay + v_gio_now) < (d.ngaylam + c.giobatdau - interval '15 minutes') then
     raise exception 'Chua den gio cham cong, chi duoc vao ca som toi da 15 phut';
   end if;
+  -- Ca da ket thuc thi khong cham vao duoc nua
+  if v_gio_now >= c.gioketthuc then
+    raise exception 'Ca nay da ket thuc, hay nho quan ly sua cong';
+  end if;
   v_tt := case when v_gio_now > (c.giobatdau + interval '15 minutes')
                then 'di_muon' else 'dung_gio' end;
 
@@ -100,6 +104,7 @@ AS $function$
 declare
   u public.nhansu; d public.dangkycalam; c public.calam; ch public.chamcong;
   v_gio_now time; v_tt text; v_sogio numeric(4,2);
+  v_ra_tinh time;  -- gio ra dung de tinh cong
 begin
   u := public._auth_nhansu(p_sdt, p_password);
   if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
@@ -126,12 +131,16 @@ begin
     raise exception 'Da qua han cham cong ra, hay nho quan ly sua cong';
   end if;
 
-  v_sogio := round(extract(epoch from (v_gio_now - ch.giovao)) / 3600.0, 2);
-  if v_sogio < 0 then v_sogio := v_sogio + 24; end if; -- de phong qua nua dem
+  -- Cham ra sau nua dem thi coi nhu o lai den het ca
+  v_ra_tinh := case when (now() at time zone 'Asia/Ho_Chi_Minh')::date > d.ngaylam
+                    then c.gioketthuc else v_gio_now end;
+  -- Chi tinh gio trong khung ca: den som hay ve tre khong cong them tien,
+  -- va hai ca lien nhau khong bi tinh trung gio
+  v_sogio := public._gio_trong_ca(ch.giovao, v_ra_tinh, c.giobatdau, c.gioketthuc);
 
   -- Da di muon tu luc vao thi giu nguyen; chi ha thanh ve_som neu dang dung_gio
   v_tt := ch.trangthai;
-  if v_tt = 'dung_gio' and v_gio_now < (c.gioketthuc - interval '15 minutes') then
+  if v_tt = 'dung_gio' and v_ra_tinh < (c.gioketthuc - interval '15 minutes') then
     v_tt := 've_som';
   end if;
 
@@ -257,7 +266,8 @@ begin
   select * into c from public.calam where maca = d.maca;
   select * into cu from public.chamcong where madangky = d.madangky for update;
 
-  v_gio := round(extract(epoch from (p_giora - p_giovao)) / 3600.0, 2);
+  v_gio := public._gio_trong_ca(p_giovao, p_giora, c.giobatdau, c.gioketthuc);
+  if v_gio <= 0 then raise exception 'Gio vao va gio ra phai nam trong khung gio cua ca'; end if;
   v_tt := case when p_giovao > c.giobatdau + interval '15 minutes' then 'di_muon'
                when p_giora < c.gioketthuc - interval '15 minutes' then 've_som'
                else 'dung_gio' end;
@@ -297,6 +307,16 @@ begin
   where d.madangky = new.madangky;
   return new;
 end;
+$function$;
+
+-- Số giờ được tính công: chỉ phần nằm trong khung giờ của ca
+CREATE OR REPLACE FUNCTION public._gio_trong_ca(p_vao time, p_ra time, p_batdau time, p_ketthuc time)
+ RETURNS numeric
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public', 'extensions'
+AS $function$
+  select round(greatest(0, extract(epoch from (least(p_ra, p_ketthuc) - greatest(p_vao, p_batdau))) / 3600.0), 2);
 $function$;
 
 -- Gắn trigger

@@ -71,7 +71,9 @@ CREATE OR REPLACE FUNCTION public.ad_doi_vaitro(p_sdt text, p_password text, p_m
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-declare u public.nhansu; muc_tieu public.nhansu;
+declare
+  u public.nhansu; muc_tieu public.nhansu; n_ca int := 0;
+  homnay date := (now() at time zone 'Asia/Ho_Chi_Minh')::date;
 begin
   u := public._auth_nhansu(p_sdt, p_password);
   if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
@@ -88,6 +90,23 @@ begin
   if not found then raise exception 'Khong tim thay nhan su'; end if;
   if muc_tieu.vaitro = 'admin' then
     raise exception 'Khong the doi vai tro cua tai khoan admin';
+  end if;
+
+  -- Len quan ly thi khong di ca nua: huy cac ca sap toi chua cham cong
+  if p_vaitro = 'quan_ly' and muc_tieu.vaitro = 'nhan_vien' then
+    update public.dangkycalam d set trangthai = 'da_huy'
+    where d.manhansu = p_manhansu and d.ngaylam >= homnay and d.trangthai <> 'da_huy'
+      and not exists (select 1 from public.chamcong c where c.madangky = d.madangky);
+    get diagnostics n_ca = row_count;
+    update public.yeucaudoica y set trangthai = 'da_huy', ngayphanhoi = now()
+    where y.trangthai = 'cho_nguoi_nhan'
+      and (y.mansthaythe = p_manhansu or y.mansyeucau = p_manhansu);
+    if n_ca > 0 then
+      insert into public.thongbao (manhansu_nhan, manhansu_gui, loai, tieude, noidung)
+      select q.manhansu, u.manhansu, 'thong_bao', 'Có ca cần xếp lại người',
+             muc_tieu.tennhansu || ' được đổi sang quản lý nên ' || n_ca || ' ca sắp tới đã hủy.'
+      from public.nhansu q where q.vaitro = 'quan_ly' and q.trangthai = 'hoat_dong';
+    end if;
   end if;
 
   update public.nhansu set vaitro = p_vaitro where manhansu = p_manhansu;

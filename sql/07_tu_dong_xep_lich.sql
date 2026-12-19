@@ -28,7 +28,7 @@ begin
            order by n.tennhansu)
     from public.nhansu n
     left join public.quydinh_xeplich q on q.manhansu = n.manhansu
-    where n.vaitro in ('nhan_vien', 'quan_ly') and n.trangthai = 'hoat_dong'
+    where n.vaitro = 'nhan_vien' and n.trangthai = 'hoat_dong'
   ), '[]'::jsonb);
 end;
 $function$;
@@ -47,7 +47,7 @@ begin
   if u.vaitro <> 'quan_ly' then raise exception 'Chi quan ly moi duoc sua quy dinh xep lich'; end if;
 
   select * into v from public.nhansu where manhansu = p_manhansu;
-  if v.manhansu is null or v.vaitro not in ('nhan_vien', 'quan_ly') then
+  if v.manhansu is null or v.vaitro <> 'nhan_vien' then
     raise exception 'Nhan su khong hop le';
   end if;
   if p_gio_toi_da_tuan is not null and p_gio_toi_da_tuan <= 0 then
@@ -109,7 +109,7 @@ begin
         -- xong 1 nguoi se lam thay doi thu tu uu tien.
         select n.manhansu into v_ung_vien
         from public.nhansu n
-        where n.vaitro in ('nhan_vien', 'quan_ly')
+        where n.vaitro = 'nhan_vien'
           and n.trangthai = 'hoat_dong'
           and (n.ngay_cuoi_lam is null or n.ngay_cuoi_lam >= v_ngay)
           and not public._dang_nghi(n.manhansu, v_ngay)

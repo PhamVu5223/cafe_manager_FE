@@ -241,7 +241,7 @@ begin
       'dang_nghi', public._dang_nghi(n.manhansu, d.ngaylam))
       order by n.tennhansu)
     from public.nhansu n
-    where n.manhansu <> u.manhansu and n.vaitro in ('nhan_vien', 'quan_ly') and n.trangthai = 'hoat_dong'), '[]'::jsonb);
+    where n.manhansu <> u.manhansu and n.vaitro = 'nhan_vien' and n.trangthai = 'hoat_dong'), '[]'::jsonb);
 end;
 $function$;
 
@@ -272,7 +272,7 @@ begin
   end if;
 
   select * into r from public.nhansu where manhansu = p_nguoinhan;
-  if not found or r.manhansu = u.manhansu or r.vaitro not in ('nhan_vien', 'quan_ly') or r.trangthai <> 'hoat_dong' then
+  if not found or r.manhansu = u.manhansu or r.vaitro <> 'nhan_vien' or r.trangthai <> 'hoat_dong' then
     raise exception 'Nguoi nhan khong hop le';
   end if;
   if public._dang_nghi(r.manhansu, d.ngaylam) then
@@ -393,6 +393,7 @@ begin
     return jsonb_build_object('ok', false, 'ly_do', v_ly);
   end if;
 
+  if u.vaitro <> 'nhan_vien' then raise exception 'Chi nhan vien moi nhan ca duoc'; end if;
   if public._dang_nghi(u.manhansu, d.ngaylam) then
     raise exception 'Ban dang nghi phep vao ngay nay, khong nhan ca duoc';
   end if;

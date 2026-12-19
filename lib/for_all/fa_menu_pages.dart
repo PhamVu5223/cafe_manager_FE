@@ -427,7 +427,7 @@ class AdminMenu extends StatelessWidget {
           'Bảng lương',
           onTap: () => Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => const PayrollPage()),
+            MaterialPageRoute(builder: (_) => const PayrollPage(laAdmin: true)),
           ),
         ),
         MenuItem(

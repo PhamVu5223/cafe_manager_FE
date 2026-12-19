@@ -1,8 +1,8 @@
 # SQL của Cafe Manager
 
-Bộ file này được xuất từ database Supabase đang chạy ngày 19/12/2026.
+Bộ file 01 đến 13 được xuất từ database Supabase ngày 19/12/2026, cộng các thay đổi trong `nang_cap/`.
 
-**Không chạy bộ này trên Supabase đang dùng.** Chỉ dùng khi dựng database mới.
+**Không chạy file 01 đến 13 trên Supabase đang dùng.** Chỉ dùng khi dựng database mới.
 
 | File | Nội dung |
 | --- | --- |
@@ -19,6 +19,14 @@ Bộ file này được xuất từ database Supabase đang chạy ngày 19/12/2
 | `11_thong_bao.sql` | Thông báo trong app và nhắc lịch |
 | `12_tac_vu_hen_gio.sql` | Các tác vụ tự chạy theo giờ |
 | `13_phan_quyen_ham.sql` | Quyền gọi hàm, luôn chạy cuối |
+
+## Nâng cấp database đang dùng
+
+Các file trong `nang_cap/` chạy trên Supabase đang dùng, mỗi file một lần, theo thứ tự số. Nội dung của chúng đã có sẵn trong file 01 đến 13.
+
+| File | Nội dung |
+| --- | --- |
+| `nang_cap/14_sua_cong_va_luong.sql` | Giờ công theo khung ca, khóa tuần đã trả lương, quản lý không đi ca |
 
 ## Dựng database mới
 

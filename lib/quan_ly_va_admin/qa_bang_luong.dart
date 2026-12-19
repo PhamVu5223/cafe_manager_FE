@@ -5,7 +5,10 @@ import '../for_all/fa_app_session.dart';
 import '../for_all/fa_widget_nghiphep_passca.dart';
 
 class PayrollPage extends StatefulWidget {
-  const PayrollPage({super.key});
+  /// true khi admin mở trang: được mở lại tuần đã trả lương.
+  final bool laAdmin;
+
+  const PayrollPage({super.key, this.laAdmin = false});
 
   @override
   State<PayrollPage> createState() => _PayrollPageState();
@@ -58,6 +61,88 @@ class _PayrollPageState extends State<PayrollPage> {
   void _move(int weeks) {
     setState(() => _monday = _monday.add(Duration(days: 7 * weeks)));
     _load();
+  }
+
+  // Tuần đang xem đã kết thúc chưa. Server chỉ cho đánh dấu "Đã trả" khi hết tuần.
+  bool get _tuanDaKetThuc =>
+      _monday.isBefore(_thisMonday());
+
+  // ---------- tuần đã trả lương: chỉ xem, admin có thể mở lại ----------
+  Future<void> _xemTuanDaTra(Map<String, dynamic> n) async {
+    final moLai = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${n['tennhansu']}'),
+        content: Text(
+          'Tuần này đã trả ${vnd(n['tong'] as num)} đ và đã khóa, không sửa được.\n\n'
+          '${widget.laAdmin ? 'Nếu cần sửa, hãy mở lại và ghi lý do.' : 'Nếu cần sửa, hãy nhờ admin mở lại.'}',
+        ),
+        actions: [
+          if (widget.laAdmin)
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Mở lại',
+                    style: TextStyle(color: AppStyle.danger))),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppStyle.primary),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Đóng'),
+          ),
+        ],
+      ),
+    );
+    if (moLai == true && mounted) await _moLai(n);
+  }
+
+  /// Admin mở lại tuần đã trả. Lý do được lưu vào nhật ký trên server.
+  Future<void> _moLai(Map<String, dynamic> n) async {
+    final lydoCtl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Mở lại lương của ${n['tennhansu']}'),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            controller: lydoCtl,
+            autofocus: true,
+            maxLength: 300,
+            maxLines: 3,
+            minLines: 1,
+            decoration: const InputDecoration(labelText: 'Lý do mở lại'),
+            validator: (v) => (v ?? '').trim().length < 5
+                ? 'Lý do tối thiểu 5 ký tự'
+                : null,
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Hủy')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppStyle.danger),
+            onPressed: () {
+              if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
+            },
+            child: const Text('Mở lại'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await callRpc('ad_mo_lai_luong', {
+        'p_manhansu': n['manhansu'],
+        'p_tuan_tu_ngay': isoOf(_monday),
+        'p_lydo': lydoCtl.text.trim(),
+      });
+      if (!mounted) return;
+      showMsg(context, 'Đã mở lại, nhớ đánh dấu đã trả sau khi sửa');
+      _load();
+    } catch (e) {
+      if (mounted) showMsg(context, errText(e));
+    }
   }
 
   // ---------- hộp thoại sửa khoản riêng trong tuần của 1 nhân viên ----------
@@ -134,8 +219,13 @@ class _PayrollPageState extends State<PayrollPage> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Đã trả lương tuần này'),
+                    subtitle: Text(_tuanDaKetThuc
+                        ? 'Lưu xong sẽ khóa tuần này'
+                        : 'Chỉ đánh dấu được khi đã hết tuần'),
                     value: daTra,
-                    onChanged: (v) => setD(() => daTra = v),
+                    onChanged: _tuanDaKetThuc
+                        ? (v) => setD(() => daTra = v)
+                        : null,
                   ),
                 ],
               ),
@@ -265,7 +355,9 @@ class _PayrollPageState extends State<PayrollPage> {
             borderRadius: BorderRadius.circular(AppStyle.radius),
             child: InkWell(
               borderRadius: BorderRadius.circular(AppStyle.radius),
-              onTap: () => _edit(n),
+              onTap: () => n['trangthai'] == 'da_tra'
+                  ? _xemTuanDaTra(n)
+                  : _edit(n),
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(

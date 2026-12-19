@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../for_all/fa_app_style.dart';
 import '../for_all/fa_app_session.dart';
+import '../for_all/fa_widget_nghiphep_passca.dart' show confirmDialog;
 import '../quan_ly_va_admin/qa_danh_sach_nhan_su.dart'; // suaLuongNhanVien()
 import 'ad_chon_thoi_diem_vo_hieu_hoa.dart';
 
@@ -113,7 +114,17 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
         ],
       ),
     );
-    if (picked == null || picked == n['vaitro']) return;
+    if (picked == null || picked == n['vaitro'] || !mounted) return;
+    // Quản lý không đi ca nên server sẽ hủy các ca sắp tới của người này.
+    if (picked == 'quan_ly') {
+      final sure = await confirmDialog(context,
+          title: 'Đổi sang Quản lý?',
+          message: 'Các ca sắp tới của ${n['tennhansu']} sẽ bị hủy, '
+              'vì quản lý không đi ca.',
+          okText: 'Đổi vai trò',
+          danger: true);
+      if (sure != true) return;
+    }
     await _call(
       'ad_doi_vaitro',
       {'p_manhansu': n['manhansu'], 'p_vaitro': picked},

@@ -101,7 +101,8 @@ create table public.luongtuan (
   thuong numeric(10,0) default 0 not null,
   phat numeric(10,0) default 0 not null,
   ghichu character varying(255),
-  trangthai character varying(20) default 'chua_tra'::character varying not null
+  trangthai character varying(20) default 'chua_tra'::character varying not null,
+  chot_luong jsonb  -- số liệu lương lưu lại lúc trả, null nếu chưa trả
 );
 
 -- Mã xác nhận gửi qua email
@@ -348,3 +349,16 @@ alter table public.yeucauchinhsua enable row level security;
 alter table public.yeucaudoica enable row level security;
 alter table public.yeucaumatkhau enable row level security;
 alter table public.yeucauxoa enable row level security;
+
+-- Nhật ký trả lương: ai đánh dấu đã trả, ai mở lại, vì sao
+create table public.luongtuan_nhatky (
+  manhatky bigint generated always as identity primary key,
+  manhansu integer not null references public.nhansu(manhansu) on delete cascade,
+  tuan_tu_ngay date not null,
+  hanhdong character varying(10) not null check (hanhdong in ('da_tra', 'mo_lai')),
+  manhansu_lam integer references public.nhansu(manhansu) on delete set null,
+  tong numeric(12,0),
+  lydo character varying(300),
+  luc timestamp with time zone default now() not null
+);
+alter table public.luongtuan_nhatky enable row level security;

@@ -139,9 +139,6 @@ class _StaffListPageState extends State<StaffListPage> {
         text: '${((n['luongtheogio'] as num?) ?? 0).round()}');
     final phucapCtl =
         TextEditingController(text: '${((n['phucap'] as num?) ?? 0).round()}');
-    // Có vai trò (Trưởng ca, Thử việc...) thì phụ cấp đi theo vai trò đó,
-    // không sửa riêng từng người.
-    final tenPhanLoai = n['ten_phanloai'] as String?;
     final formKey = GlobalKey<FormState>();
     String? soKhongAm(String? v) {
       final x = num.tryParse((v ?? '').trim());
@@ -171,17 +168,12 @@ class _StaffListPageState extends State<StaffListPage> {
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: phucapCtl,
-                  enabled: tenPhanLoai == null,
                   keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
+                  decoration: const InputDecoration(
                       labelText: 'Phụ cấp mặc định mỗi tuần',
-                      helperText: tenPhanLoai != null
-                          ? 'Đang theo vai trò "$tenPhanLoai", admin sửa ở '
-                              'trang Cài đặt vai trò'
-                          : 'Tuần đã lưu ở Bảng lương giữ mức cũ',
+                      helperText: 'Tuần đã lưu ở Bảng lương giữ mức cũ',
                       helperMaxLines: 3,
-                      suffixText: 'đ'),
-                  validator: soKhongAm,
+                      suffixText: 'đ'),                  validator: soKhongAm,
                 ),
               ],
             ),

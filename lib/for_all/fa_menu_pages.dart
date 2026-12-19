@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../admin/ad_accounts_page.dart';
 import '../admin/ad_yeu_cau_xoa.dart';
 import '../admin/ad_yeu_cau_doi_mat_khau.dart';
-import '../admin/ad_cai_dat_vai_tro.dart';
 import '../admin/ad_cai_dat_ca_lam.dart';
 import 'fa_app_style.dart';
 import '../nhan_vien/nv_trang_nghiphep_passca.dart';
@@ -395,14 +394,6 @@ class AdminMenu extends StatelessWidget {
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const StaffListPage()),
-          ),
-        ),
-        MenuItem(
-          Icons.badge_outlined,
-          'Cài đặt vai trò',
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const AdminPhanLoaiPage()),
           ),
         ),
         MenuItem(

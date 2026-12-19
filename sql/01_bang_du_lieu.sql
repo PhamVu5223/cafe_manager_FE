@@ -283,6 +283,7 @@ alter table public.yeucauxoa add constraint yeucauxoa_pkey PRIMARY KEY (mayeucau
 alter table public.yeucauxoa add constraint yeucauxoa_trangthai_check CHECK (((trangthai)::text = ANY ((ARRAY['cho_xu_ly'::character varying, 'da_xoa'::character varying, 'tu_choi'::character varying])::text[])));
 
 -- ---------- KHÓA NGOẠI ----------
+alter table public.calam_dexuat add constraint calam_dexuat_manhansu_tao_fkey FOREIGN KEY (manhansu_tao) REFERENCES nhansu(manhansu) ON DELETE SET NULL;
 alter table public.chamcong add constraint chamcong_madangky_fkey FOREIGN KEY (madangky) REFERENCES dangkycalam(madangky);
 alter table public.chamcong_sua add constraint chamcong_sua_madangky_fkey FOREIGN KEY (madangky) REFERENCES dangkycalam(madangky);
 alter table public.chamcong_sua add constraint chamcong_sua_manhansu_sua_fkey FOREIGN KEY (manhansu_sua) REFERENCES nhansu(manhansu) ON DELETE SET NULL;
@@ -309,7 +310,6 @@ alter table public.yeucauxoa add constraint yeucauxoa_manhansu_xuly_fkey FOREIGN
 
 -- ---------- CHỈ MỤC ----------
 CREATE INDEX idx_calam_dexuat_cho ON public.calam_dexuat USING btree (hieuluc_tu) WHERE (NOT da_ap_dung);
-CREATE INDEX idx_chamcong_dk ON public.chamcong USING btree (madangky);
 CREATE INDEX idx_chamcong_sua_dk ON public.chamcong_sua USING btree (madangky, masua DESC);
 CREATE INDEX idx_dangky_ngaylam ON public.dangkycalam USING btree (ngaylam);
 CREATE INDEX idx_dangky_nhansu ON public.dangkycalam USING btree (manhansu);

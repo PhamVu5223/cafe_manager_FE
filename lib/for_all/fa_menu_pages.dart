@@ -26,7 +26,7 @@ import '../nhan_vien/nv_cham_cong.dart';
 final _profileRev = ValueNotifier<int>(0);
 
 /// Chọn trang menu theo vai trò (cột `vaitro`: admin/quan_ly/nhan_vien).
-/// Dùng chung cho cả `login_page.dart` (đăng nhập bằng mật khẩu) và
+/// Dùng chung cho cả `fa_trang_dang_nhap.dart` (đăng nhập bằng mật khẩu) và
 /// `startup_gate.dart` (khôi phục phiên đã lưu khi mở lại app/F5) để
 /// không lặp lại cùng 1 logic ở 2 nơi.
 Widget? menuForRole(String role, Map<String, dynamic> user) {

@@ -11,6 +11,7 @@ import '../nhan_vien/nv_trang_nghiphep_passca.dart';
 import '../quan_ly/ql_duyet_nghiphep.dart';
 import '../quan_ly/ql_chot_ca_lam.dart';
 import '../nhan_vien/nv_dang_ky_lich_lam.dart';
+import '../nhan_vien/nv_lich_lam.dart';
 
 /// Mở hộp thông báo nhỏ ngay dưới chuông (góc trên bên phải).
 /// Bấm ra ngoài hộp để đóng.
@@ -69,6 +70,16 @@ class _NotificationPanelState extends State<_NotificationPanel> {
     _load();
   }
 
+  /// Thông báo chốt lịch luôn nói về tuần SAU của ngày gửi. Gửi trong tuần này
+  /// thì đó là tuần sau, gửi từ tuần trước thì nay đã thành tuần này.
+  bool _guiTrongTuanNay(Map<String, dynamic> n) {
+    final gui = DateTime.tryParse('${n['ngaytao']}')?.toLocal();
+    if (gui == null) return false;
+    final nay = DateTime.now();
+    final thuHai = DateTime(nay.year, nay.month, nay.day - (nay.weekday - 1));
+    return !gui.isBefore(thuHai);
+  }
+
   /// Thông báo nào có trang xử lý riêng thì bấm vào sẽ mở thẳng trang đó.
   Widget? _targetPage(Map<String, dynamic> n) {
     switch (n['loai'] as String?) {
@@ -85,16 +96,18 @@ class _NotificationPanelState extends State<_NotificationPanel> {
     // đến hạn chốt lịch (tự động, tối thứ Năm) -> quản lý vào thẳng trang chốt
       case 'nhac_chot_lich':
         return const ShiftAssignPage();
-    // nhắc đăng ký lịch (thứ Hai / thứ Tư) và lịch đã chốt / được xếp ca -> trang lịch của nhân viên
+    // nhắc đăng ký lịch (thứ Hai / thứ Tư) -> trang đăng ký của nhân viên
       case 'nhac_dang_ky_lich':
+        return const ShiftRegisterPage();
+    // lịch đã chốt / được xếp thêm ca -> xem lịch, mở đúng tuần được nhắc tới
       case 'chot_lich':
       case 'phan_cong_ca':
-        return const ShiftRegisterPage();
+        return SchedulePage(tuanBanDau: _guiTrongTuanNay(n) ? 1 : 0);
     // có người nhờ pass ca -> nhân viên vào thẳng tab Pass ca để nhận / từ chối
       case 'pass_ca':
         return const LeaveShiftPage(initialTab: 1);
     // kết quả pass ca. Riêng thông báo "Đổi ca đã hoàn tất" gửi cho QUẢN LÝ
-    // (xem 12_nghiphep_passca.sql) nên mở trang quản lý; còn lại là của nhân viên.
+    // (xem sql/08_nghi_phep_va_pass_ca.sql) nên mở trang quản lý; còn lại là của nhân viên.
       case 'pass_ca_ketqua':
         return n['tieude'] == 'Đổi ca đã hoàn tất'
             ? const ManagerLeavePage(initialTab: 1)

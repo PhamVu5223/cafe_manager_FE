@@ -93,16 +93,19 @@ class _LoginPageState extends State<LoginPage> {
         return;
       }
 
+      // Không có mã phiên thì dừng, không bao giờ lưu mật khẩu thật xuống máy.
+      final token = user['phien_token'];
+      if (token is! String || token.isEmpty) {
+        setState(() =>
+        _error = 'Máy chủ không cấp mã phiên, hãy thử đăng nhập lại');
+        return;
+      }
+
       _fails = 0;
       AppSession.sdt = _sdtCtl.text.trim();
-      // Từ đây về sau, phiên làm việc lưu MÃ PHIÊN (token) do server cấp
-      // thay vì lưu mật khẩu thật trong RAM - các RPC khác dùng mã này
-      // thay cho mật khẩu, server tự nhận ra và xác thực bằng token.
-      // Nếu vì lý do nào đó server chưa trả token (vd: chưa cập nhật DB),
-      // vẫn tạm dùng mật khẩu thật để không làm gãy luồng đăng nhập.
-      final token = user['phien_token'];
-      AppSession.password =
-      (token is String && token.isNotEmpty) ? token : _pwCtl.text;
+      // Từ đây về sau, các RPC khác dùng MÃ PHIÊN (token) do server cấp
+      // thay cho mật khẩu.
+      AppSession.password = token;
       AppSession.luuSdtGanNhat(AppSession.sdt); // ghi nhớ SĐT cho lần sau
       await AppSession.luuPhien(); // giữ phiên để F5/mở lại app khỏi đăng nhập lại
       AppSession.batDauTheoDoiPhien(); // bắt đầu đếm 5 phút không thao tác
@@ -119,7 +122,7 @@ class _LoginPageState extends State<LoginPage> {
       );
     } catch (e) {
       // PostgrestException = lỗi server CỐ Ý báo (vd: tạm khóa đăng nhập do
-      // sai quá nhiều lần, xem 39_chong_brute_force.sql) - hiện thẳng nội
+      // sai quá nhiều lần, xem sql/02_dang_nhap_va_phien.sql) - hiện thẳng nội
       // dung đó thay vì nhãn "Lỗi kết nối" dễ gây hiểu lầm là do mạng.
       if (mounted) {
         setState(() => _error =

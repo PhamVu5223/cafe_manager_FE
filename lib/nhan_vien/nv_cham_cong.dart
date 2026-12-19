@@ -6,7 +6,7 @@
 //                      theo 1 ngày, chạm vào một dòng để SỬA CÔNG.
 // Hàm server: nv_ca_hom_nay, nv_cham_cong_vao, nv_cham_cong_ra,
 //             ql_cham_cong_ngay, ql_sua_cham_cong, ql_ds_quen_cham_ra
-//             (xem 43_sua_cong_gioi_han_xep_lich.sql).
+//             (xem sql/09_cham_cong_va_sua_cong.sql).
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -50,18 +50,8 @@ Color _mauTrangThai(String? tt) {
   }
 }
 
-String _tenCa(String? maca) {
-  switch (maca) {
-    case 'ca_sang':
-      return 'Ca sáng';
-    case 'ca_chieu':
-      return 'Ca chiều';
-    case 'ca_toi':
-      return 'Ca tối';
-    default:
-      return maca ?? '';
-  }
-}
+/// Tên ca hiển thị, dùng chung caName() để mọi màn hình gọi giống nhau.
+String _tenCa(String? maca) => caName(maca ?? '');
 
 // =========================================================================
 // NHÂN VIÊN: chấm công cho ca hôm nay

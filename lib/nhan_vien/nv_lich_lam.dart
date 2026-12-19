@@ -7,7 +7,10 @@ import '../for_all/fa_bang_dang_luoi.dart';
 
 
 class SchedulePage extends StatefulWidget {
-  const SchedulePage({super.key});
+  /// Tuần mở sẵn: 0 = tuần này, 1 = tuần sau.
+  final int tuanBanDau;
+
+  const SchedulePage({super.key, this.tuanBanDau = 0});
 
   @override
   State<SchedulePage> createState() => _SchedulePageState();
@@ -22,7 +25,7 @@ class _SchedulePageState extends State<SchedulePage> {
     (1, 'Tuần sau'),
   ];
 
-  int _tuan = 0;
+  late int _tuan = widget.tuanBanDau;
   bool _onlyMine = false;
   bool _loading = true;
   String? _error;

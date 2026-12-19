@@ -207,7 +207,14 @@ begin
   -- bao truoc cho moi nhan vien + quan ly dang hoat dong
   v_tieude := 'Thay đổi ca làm từ thứ Hai ' || to_char(p_hieuluc_tu, 'DD/MM/YYYY');
   v_noidung := 'Quán sẽ đổi giờ/ca làm kể từ thứ Hai ' || to_char(p_hieuluc_tu, 'DD/MM/YYYY') ||
-               '. Vào "Lịch làm việc" để xem ca mới, hoặc nhắn quản lý/admin nếu có thắc mắc.';
+               ': ' || (
+                 select string_agg(public._ten_ca(lower(trim(x->>'maca'))) || case
+                          when coalesce((x->>'xoa')::boolean, false) then ' ngừng dùng'
+                          else ' ' || to_char((x->>'giobatdau')::time, 'HH24:MI') || ' - '
+                               || to_char((x->>'gioketthuc')::time, 'HH24:MI') end, '; '
+                          order by (x->>'giobatdau')::time nulls last)
+                 from jsonb_array_elements(p_thaydoi) x)
+               || '. Nhắn quản lý/admin nếu có thắc mắc.';
   insert into public.thongbao (manhansu_nhan, manhansu_gui, loai, tieude, noidung)
   select n.manhansu, u.manhansu, 'ca_lam_thay_doi', v_tieude, v_noidung
   from public.nhansu n

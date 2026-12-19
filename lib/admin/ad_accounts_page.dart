@@ -283,7 +283,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
     if (daLuu && mounted) _load();
   }
 
-  /// Xem chi tiết 1 nhân sự (gộp từ staff_list_page.dart cũ).
+  /// Xem chi tiết 1 nhân sự.
   void _showDetail(Map<String, dynamic> n) {
     Widget row(String k, String v) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),

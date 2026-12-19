@@ -108,7 +108,7 @@ declare
   t0 date := date_trunc('week', (now() at time zone 'Asia/Ho_Chi_Minh'))::date + 7;
   e jsonb; d date; m text;
   n_them int := 0; n_huy int := 0; n_tong int := 0;
-  tuan text; v_tieude text; v_noidung text; q record;
+  tuan text; v_tieude text; v_noidung text; q record; v_trung text;
 begin
   u := public._auth_nhansu(p_sdt, p_password);
   if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
@@ -150,6 +150,19 @@ begin
     where x.manhansu = u.manhansu and x.maca = c->>'maca'
       and x.ngaylam = (c->>'ngaylam')::date and x.trangthai <> 'da_huy');
   get diagnostics n_them = row_count;
+
+  -- Khong cho mot nguoi dang ky hai ca trung gio trong cung ngay
+  select to_char(a.ngaylam, 'DD/MM') into v_trung
+  from public.dangkycalam a join public.calam ca on ca.maca = a.maca
+  join public.dangkycalam b on b.manhansu = a.manhansu and b.ngaylam = a.ngaylam and b.madangky > a.madangky
+  join public.calam cb on cb.maca = b.maca
+  where a.manhansu = u.manhansu and a.ngaylam between t0 and t0 + 6
+    and a.trangthai <> 'da_huy' and b.trangthai <> 'da_huy'
+    and ca.giobatdau < cb.gioketthuc and cb.giobatdau < ca.gioketthuc
+  order by a.ngaylam limit 1;
+  if v_trung is not null then
+    raise exception 'Ngay % co hai ca trung gio, hay bo bot mot ca', v_trung;
+  end if;
 
   select count(*) into n_tong from public.dangkycalam
   where manhansu = u.manhansu and ngaylam between t0 and t0 + 6 and trangthai <> 'da_huy';

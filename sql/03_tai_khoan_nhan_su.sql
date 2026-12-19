@@ -468,4 +468,4 @@ end;
 $function$;
 
 -- Gắn trigger
-CREATE TRIGGER trg_chan_dk_sau_ngay_cuoi BEFORE INSERT ON public.dangkycalam FOR EACH ROW EXECUTE FUNCTION _chan_dk_sau_ngay_cuoi();
+CREATE TRIGGER trg_chan_dk_sau_ngay_cuoi BEFORE INSERT OR UPDATE OF manhansu ON public.dangkycalam FOR EACH ROW EXECUTE FUNCTION _chan_dk_sau_ngay_cuoi();

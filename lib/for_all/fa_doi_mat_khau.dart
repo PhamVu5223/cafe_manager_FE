@@ -1,5 +1,5 @@
 // lib/for_all/fa_doi_mat_khau.dart
-// Trang tự đổi mật khẩu. Đi cùng 41_siet_mat_khau_phien.sql.
+// Trang tự đổi mật khẩu. Hàm server: tk_doi_matkhau (sql/04_email_va_quen_mat_khau.sql).
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 

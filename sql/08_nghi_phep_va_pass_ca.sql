@@ -241,7 +241,8 @@ begin
       'dang_nghi', public._dang_nghi(n.manhansu, d.ngaylam))
       order by n.tennhansu)
     from public.nhansu n
-    where n.manhansu <> u.manhansu and n.vaitro = 'nhan_vien' and n.trangthai = 'hoat_dong'), '[]'::jsonb);
+    where n.manhansu <> u.manhansu and n.vaitro = 'nhan_vien' and n.trangthai = 'hoat_dong'
+      and (n.ngay_cuoi_lam is null or n.ngay_cuoi_lam >= d.ngaylam)), '[]'::jsonb);
 end;
 $function$;
 
@@ -274,6 +275,9 @@ begin
   select * into r from public.nhansu where manhansu = p_nguoinhan;
   if not found or r.manhansu = u.manhansu or r.vaitro <> 'nhan_vien' or r.trangthai <> 'hoat_dong' then
     raise exception 'Nguoi nhan khong hop le';
+  end if;
+  if r.ngay_cuoi_lam < d.ngaylam then
+    raise exception '% chi lam viec den het ngay %', r.tennhansu, to_char(r.ngay_cuoi_lam, 'DD/MM/YYYY');
   end if;
   if public._dang_nghi(r.manhansu, d.ngaylam) then
     raise exception '% dang nghi phep vao ngay nay', r.tennhansu;
@@ -504,4 +508,4 @@ end;
 $function$;
 
 -- Gắn trigger
-CREATE TRIGGER trg_chan_dk_khi_nghi BEFORE INSERT ON public.dangkycalam FOR EACH ROW EXECUTE FUNCTION _chan_dk_khi_nghi();
+CREATE TRIGGER trg_chan_dk_khi_nghi BEFORE INSERT OR UPDATE OF manhansu ON public.dangkycalam FOR EACH ROW EXECUTE FUNCTION _chan_dk_khi_nghi();

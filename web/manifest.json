@@ -1,11 +1,11 @@
 {
-    "name": "do_an_chuyen_nganh",
-    "short_name": "do_an_chuyen_nganh",
+    "name": "Cafe Manager",
+    "short_name": "Cafe Manager",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "App quản lý nhân sự quán cà phê: xếp ca, chấm công, tính lương và nghỉ phép.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

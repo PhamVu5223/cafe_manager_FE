@@ -1,11 +1,9 @@
-// lib/profile_page.dart
-// ĐỔI TÊN FILE NÀY THÀNH: dc_profile_page.dart (thư mục for_all/) - dùng
-// Refactor > Rename trong Android Studio để tự sửa mọi import liên quan.
+// lib/for_all/fa_thong_tin_ca_nhan.dart
 //
 // THÔNG TIN CÁ NHÂN (mọi vai trò): xem, sửa họ tên / giới tính, đổi mật khẩu
 // và ĐĂNG KÝ / ĐỔI EMAIL. Email dùng để tự đặt lại mật khẩu khi quên (không cần admin):
 // nhập email -> hệ thống gửi mã 6 số về email đó -> nhập mã để xác nhận (hàm tk_gui_ma_email,
-// tk_xacnhan_email trong 19_email_mat_khau.sql).
+// tk_xacnhan_email trong sql/04_email_va_quen_mat_khau.sql).
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -219,7 +217,8 @@ class _ProfilePageState extends State<ProfilePage> {
                     ],
                     const SizedBox(height: 4),
                     const Text(
-                      'Số điện thoại, lương và phụ cấp do quản lý / admin cập nhật.',
+                      'Lương và phụ cấp do quản lý / admin cập nhật. '
+                          'Số điện thoại là tên đăng nhập, không đổi được.',
                       style: TextStyle(fontSize: 11, color: AppStyle.soft),
                     ),
                   ],

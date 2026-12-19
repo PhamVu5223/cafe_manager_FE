@@ -329,10 +329,9 @@ begin
            where vaitro = 'nhan_vien' or public._co_luong(manhansu, d1 - 6, d2)
            order by tennhansu loop
     -- Luong/thuong/phat/phu cap + tong gio thuc te, VA ca so ca di tre/ve
-    -- som/vang: cong don theo TUNG TUAN TRON VEN chong len thang nay (cung
-    -- quy uoc "thang = cac tuan co it nhat 1 ngay trong thang" nhu man hinh
-    -- phieu luong theo thang da co - nv_luong_thang), de 2 nhom con so nay
-    -- LUON khop voi nhau va khop voi bang luong, khong lech ranh gioi tuan.
+    -- som/vang: cong don theo TUNG TUAN TRON VEN. Thang gom cac tuan co CHU
+    -- NHAT nam trong thang, cung quy uoc voi phieu luong thang (nv_luong_thang),
+    -- nen cac con so luon khop voi bang luong.
     v_tong_gio := 0; v_tien_co_ban := 0;
     v_tong_phucap := 0; v_tong_thuong := 0; v_tong_phat := 0;
     v_tam_tinh := false;

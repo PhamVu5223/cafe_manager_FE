@@ -27,6 +27,7 @@ Các file trong `nang_cap/` chạy trên Supabase đang dùng, mỗi file một 
 | File | Nội dung |
 | --- | --- |
 | `nang_cap/14_sua_cong_va_luong.sql` | Giờ công theo khung ca, khóa tuần đã trả lương, quản lý không đi ca |
+| `nang_cap/15_ca_trung_gio_va_pass_ca.sql` | Chặn đăng ký ca trùng giờ, kiểm tra ngày làm cuối khi pass ca |
 
 ## Dựng database mới
 

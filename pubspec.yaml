@@ -1,5 +1,5 @@
 name: do_an_chuyen_nganh
-description: "A new Flutter project."
+description: "App quản lý nhân sự quán cà phê: xếp ca, chấm công, tính lương và nghỉ phép."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev

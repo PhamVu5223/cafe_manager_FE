@@ -492,7 +492,7 @@ class _ShiftAssignPageState extends State<ShiftAssignPage> {
 
   /// Những người hiển thị trong ô: cam = dự kiến, xanh = đã chốt, mờ + gạch ngang = xóa tạm.
   /// Chạm vào tên để làm mờ / khôi phục ngay tại bảng. Biểu tượng robot = do
-  /// hệ thống tự động xếp (xem 34_xeplich_tudong.sql), không phải tự đăng ký.
+  /// hệ thống tự động xếp (xem sql/07_tu_dong_xep_lich.sql), không phải tự đăng ký.
   List<GridPerson> _people(String ngay, String maca) => [
     for (final r in _rowsOf(ngay, maca))
       GridPerson(

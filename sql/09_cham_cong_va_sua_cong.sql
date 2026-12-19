@@ -1,0 +1,303 @@
+-- ====================================================================
+-- 09_cham_cong_va_sua_cong.sql
+-- Chấm công vào, ra và sửa công
+-- Chạy theo thứ tự số, trên database MỚI. Xem README.md.
+-- ====================================================================
+set search_path = public, extensions;
+set check_function_bodies = off;  -- hàm có thể gọi hàm nằm ở file sau
+
+-- Ca hôm nay của mình
+CREATE OR REPLACE FUNCTION public.nv_ca_hom_nay(p_sdt text, p_password text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+declare u public.nhansu; v_hom_nay date;
+begin
+  u := public._auth_nhansu(p_sdt, p_password);
+  if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
+  v_hom_nay := (now() at time zone 'Asia/Ho_Chi_Minh')::date;
+
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+             'madangky', d.madangky,
+             'maca', d.maca,
+             'giobatdau', c.giobatdau,
+             'gioketthuc', c.gioketthuc,
+             'machamcong', ch.machamcong,
+             'giovao', ch.giovao,
+             'giora', ch.giora,
+             'sogiolam', ch.sogiolam,
+             'trangthai', ch.trangthai)
+           order by c.giobatdau)
+    from public.dangkycalam d
+    join public.calam c on c.maca = d.maca
+    left join public.chamcong ch on ch.madangky = d.madangky
+    where d.manhansu = u.manhansu
+      and d.ngaylam = v_hom_nay
+      and d.trangthai = 'da_chot'
+  ), '[]'::jsonb);
+end;
+$function$;
+
+-- Chấm vào, sớm tối đa 15 phút
+CREATE OR REPLACE FUNCTION public.nv_cham_cong_vao(p_sdt text, p_password text, p_madangky integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+declare
+  u public.nhansu; d public.dangkycalam; c public.calam;
+  v_hom_nay date; v_gio_now time; v_tt text; v_moi boolean;
+begin
+  u := public._auth_nhansu(p_sdt, p_password);
+  if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
+
+  v_hom_nay := (now() at time zone 'Asia/Ho_Chi_Minh')::date;
+  v_gio_now := (now() at time zone 'Asia/Ho_Chi_Minh')::time;
+
+  select * into d from public.dangkycalam where madangky = p_madangky;
+  if not found or d.manhansu <> u.manhansu then
+    raise exception 'Khong tim thay ca lam cua ban';
+  end if;
+  if d.trangthai <> 'da_chot' then
+    raise exception 'Ca nay chua duoc chot lich, khong the cham cong';
+  end if;
+  if d.ngaylam <> v_hom_nay then
+    raise exception 'Chi cham cong duoc dung ngay lam viec';
+  end if;
+
+  select * into c from public.calam where maca = d.maca;
+  -- Chi cho vao ca som toi da 15 phut (doi so nay neu quan muon khac)
+  if (v_hom_nay + v_gio_now) < (d.ngaylam + c.giobatdau - interval '15 minutes') then
+    raise exception 'Chua den gio cham cong, chi duoc vao ca som toi da 15 phut';
+  end if;
+  v_tt := case when v_gio_now > (c.giobatdau + interval '15 minutes')
+               then 'di_muon' else 'dung_gio' end;
+
+  insert into public.chamcong (madangky, giovao, trangthai)
+  values (p_madangky, v_gio_now, v_tt)
+  on conflict (madangky) do nothing;
+  v_moi := found;
+
+  if not v_moi then
+    raise exception 'Ban da cham cong vao ca nay roi';
+  end if;
+
+  return jsonb_build_object('ok', true, 'trangthai', v_tt, 'giovao', v_gio_now);
+end;
+$function$;
+
+-- Chấm ra, muộn nhất 4 giờ sau khi hết ca
+CREATE OR REPLACE FUNCTION public.nv_cham_cong_ra(p_sdt text, p_password text, p_madangky integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+declare
+  u public.nhansu; d public.dangkycalam; c public.calam; ch public.chamcong;
+  v_gio_now time; v_tt text; v_sogio numeric(4,2);
+begin
+  u := public._auth_nhansu(p_sdt, p_password);
+  if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
+
+  v_gio_now := (now() at time zone 'Asia/Ho_Chi_Minh')::time;
+
+  select * into d from public.dangkycalam where madangky = p_madangky;
+  if not found or d.manhansu <> u.manhansu then
+    raise exception 'Khong tim thay ca lam cua ban';
+  end if;
+
+  select * into ch from public.chamcong where madangky = p_madangky for update;
+  if not found or ch.giovao is null then
+    raise exception 'Ban chua cham cong vao ca nay';
+  end if;
+  if ch.giora is not null then
+    raise exception 'Ban da cham cong ra ca nay roi';
+  end if;
+
+  select * into c from public.calam where maca = d.maca;
+
+  -- Qua 4 gio sau khi het ca thi gio ra khong con dang tin, phai nho quan ly sua
+  if (now() at time zone 'Asia/Ho_Chi_Minh') > d.ngaylam + c.gioketthuc + interval '4 hours' then
+    raise exception 'Da qua han cham cong ra, hay nho quan ly sua cong';
+  end if;
+
+  v_sogio := round(extract(epoch from (v_gio_now - ch.giovao)) / 3600.0, 2);
+  if v_sogio < 0 then v_sogio := v_sogio + 24; end if; -- de phong qua nua dem
+
+  -- Da di muon tu luc vao thi giu nguyen; chi ha thanh ve_som neu dang dung_gio
+  v_tt := ch.trangthai;
+  if v_tt = 'dung_gio' and v_gio_now < (c.gioketthuc - interval '15 minutes') then
+    v_tt := 've_som';
+  end if;
+
+  update public.chamcong
+  set giora = v_gio_now, sogiolam = v_sogio, trangthai = v_tt
+  where madangky = p_madangky;
+
+  return jsonb_build_object('ok', true, 'trangthai', v_tt,
+                             'giora', v_gio_now, 'sogiolam', v_sogio);
+end;
+$function$;
+
+-- Bảng chấm công theo ngày
+CREATE OR REPLACE FUNCTION public.ql_cham_cong_ngay(p_sdt text, p_password text, p_ngay date DEFAULT NULL::date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+declare u public.nhansu; v_ngay date; v_hom_nay date;
+begin
+  u := public._auth_nhansu(p_sdt, p_password);
+  if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
+  if u.vaitro not in ('quan_ly', 'admin') then
+    raise exception 'Chi quan ly hoac admin moi duoc xem';
+  end if;
+
+  v_hom_nay := (now() at time zone 'Asia/Ho_Chi_Minh')::date;
+  v_ngay := coalesce(p_ngay, v_hom_nay);
+
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+             'madangky', d.madangky,
+             'manhansu', n.manhansu,
+             'ten', n.tennhansu,
+             'maca', d.maca,
+             'giobatdau', c.giobatdau,
+             'gioketthuc', c.gioketthuc,
+             'giovao', ch.giovao,
+             'giora', ch.giora,
+             'sogiolam', ch.sogiolam,
+             'da_tra', exists (select 1 from public.luongtuan l where l.manhansu = d.manhansu
+                and l.tuan_tu_ngay = date_trunc('week', d.ngaylam::timestamp)::date and l.trangthai = 'da_tra'),
+             'sua', (select jsonb_build_object('nguoi', m.tennhansu, 'lydo', s.lydo, 'luc', s.sua_luc)
+                     from public.chamcong_sua s left join public.nhansu m on m.manhansu = s.manhansu_sua
+                     where s.madangky = d.madangky order by s.masua desc limit 1),
+             'trangthai', coalesce(ch.trangthai,
+               case when v_ngay < v_hom_nay then 'vang' else null end))
+           order by c.giobatdau, n.tennhansu)
+    from public.dangkycalam d
+    join public.nhansu n on n.manhansu = d.manhansu
+    join public.calam c on c.maca = d.maca
+    left join public.chamcong ch on ch.madangky = d.madangky
+    where d.ngaylam = v_ngay
+      and d.trangthai = 'da_chot'
+  ), '[]'::jsonb);
+end;
+$function$;
+
+-- Các ca quên chấm ra trong 60 ngày
+CREATE OR REPLACE FUNCTION public.ql_ds_quen_cham_ra(p_sdt text, p_password text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+declare u public.nhansu;
+begin
+  u := public._auth_nhansu(p_sdt, p_password);
+  if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
+  if u.vaitro not in ('quan_ly', 'admin') then
+    raise exception 'Chi quan ly hoac admin moi duoc xem';
+  end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object('madangky', d.madangky, 'ten', n.tennhansu,
+             'ngaylam', d.ngaylam, 'maca', d.maca, 'giovao', ch.giovao)
+           order by d.ngaylam desc, n.tennhansu)
+    from public.chamcong ch
+    join public.dangkycalam d on d.madangky = ch.madangky
+    join public.nhansu n on n.manhansu = d.manhansu
+    where ch.giora is null and d.trangthai = 'da_chot'
+      and d.ngaylam < (now() at time zone 'Asia/Ho_Chi_Minh')::date
+      and d.ngaylam > (now() at time zone 'Asia/Ho_Chi_Minh')::date - 60
+  ), '[]'::jsonb);
+end;
+$function$;
+
+-- Sửa công có lý do và nhật ký, chặn tuần đã trả lương
+CREATE OR REPLACE FUNCTION public.ql_sua_cham_cong(p_sdt text, p_password text, p_madangky integer, p_giovao time without time zone, p_giora time without time zone, p_lydo text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+declare
+  u public.nhansu; d public.dangkycalam; c public.calam; cu public.chamcong;
+  v_ly text := trim(coalesce(p_lydo, ''));
+  v_bay_gio timestamp := now() at time zone 'Asia/Ho_Chi_Minh';
+  v_gio numeric(4,2); v_tt text;
+begin
+  u := public._auth_nhansu(p_sdt, p_password);
+  if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
+  if u.vaitro not in ('quan_ly', 'admin') then
+    raise exception 'Chi quan ly hoac admin moi duoc sua cong';
+  end if;
+
+  select * into d from public.dangkycalam where madangky = p_madangky for update;
+  if not found or d.trangthai <> 'da_chot' then raise exception 'Khong tim thay ca da chot nay'; end if;
+  if d.manhansu = u.manhansu then
+    raise exception 'Khong duoc tu sua cong cua minh, hay nho nguoi khac';
+  end if;
+  if p_giovao is null or p_giora is null then raise exception 'Phai nhap du gio vao va gio ra'; end if;
+  if p_giora <= p_giovao then raise exception 'Gio ra phai sau gio vao'; end if;
+  if d.ngaylam + p_giora > v_bay_gio then raise exception 'Gio ra khong duoc o tuong lai'; end if;
+  if length(v_ly) < 5 then raise exception 'Hay ghi ly do (it nhat 5 ky tu)'; end if;
+  if length(v_ly) > 300 then raise exception 'Ly do toi da 300 ky tu'; end if;
+  if exists (select 1 from public.luongtuan
+             where manhansu = d.manhansu and trangthai = 'da_tra'
+               and tuan_tu_ngay = date_trunc('week', d.ngaylam::timestamp)::date) then
+    raise exception 'Tuan nay da tra luong, khong sua cong duoc nua';
+  end if;
+
+  select * into c from public.calam where maca = d.maca;
+  select * into cu from public.chamcong where madangky = d.madangky for update;
+
+  v_gio := round(extract(epoch from (p_giora - p_giovao)) / 3600.0, 2);
+  v_tt := case when p_giovao > c.giobatdau + interval '15 minutes' then 'di_muon'
+               when p_giora < c.gioketthuc - interval '15 minutes' then 've_som'
+               else 'dung_gio' end;
+
+  insert into public.chamcong (madangky, giovao, giora, sogiolam, trangthai)
+  values (d.madangky, p_giovao, p_giora, v_gio, v_tt)
+  on conflict (madangky) do update
+    set giovao = excluded.giovao, giora = excluded.giora,
+        sogiolam = excluded.sogiolam, trangthai = excluded.trangthai;
+
+  insert into public.chamcong_sua
+    (madangky, manhansu_sua, giovao_cu, giora_cu, giovao_moi, giora_moi, lydo)
+  values (d.madangky, u.manhansu, cu.giovao, cu.giora, p_giovao, p_giora, v_ly);
+
+  insert into public.thongbao (manhansu_nhan, manhansu_gui, loai, tieude, noidung)
+  values (d.manhansu, u.manhansu, 'thong_bao', 'Công của bạn đã được sửa',
+          public._ten_ca(d.maca) || ' ngày ' || to_char(d.ngaylam, 'DD/MM') || ': '
+          || to_char(p_giovao, 'HH24:MI') || ' - ' || to_char(p_giora, 'HH24:MI')
+          || ' (' || v_gio || ' giờ). Lý do: ' || v_ly);
+
+  return jsonb_build_object('ok', true, 'sogiolam', v_gio, 'trangthai', v_tt);
+end;
+$function$;
+
+-- Trigger: lưu lương giờ và hệ số tại lúc chấm công
+CREATE OR REPLACE FUNCTION public._chot_muc_luong_cham_cong()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+begin
+  select n.luongtheogio, ca.hesoca into new.luonggio_luc_lam, new.hesoca_luc_lam
+  from public.dangkycalam d
+  join public.nhansu n on n.manhansu = d.manhansu
+  join public.calam ca on ca.maca = d.maca
+  where d.madangky = new.madangky;
+  return new;
+end;
+$function$;
+
+-- Gắn trigger
+CREATE TRIGGER trg_chot_muc_luong BEFORE INSERT ON public.chamcong FOR EACH ROW EXECUTE FUNCTION _chot_muc_luong_cham_cong();

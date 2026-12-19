@@ -1,0 +1,40 @@
+# SQL của Cafe Manager
+
+Bộ file này được xuất từ database Supabase đang chạy ngày 19/12/2026.
+
+**Không chạy bộ này trên Supabase đang dùng.** Chỉ dùng khi dựng database mới.
+
+| File | Nội dung |
+| --- | --- |
+| `01_bang_du_lieu.sql` | Bảng, khóa, chỉ mục, RLS |
+| `02_dang_nhap_va_phien.sql` | Đăng nhập, mã phiên và khóa tạm khi nhập sai nhiều lần |
+| `03_tai_khoan_nhan_su.sql` | Tạo tài khoản, đổi vai trò, vô hiệu hóa, yêu cầu xóa, hồ sơ cá nhân |
+| `04_email_va_quen_mat_khau.sql` | Đổi mật khẩu, quên mật khẩu, email và mã xác nhận |
+| `05_cai_dat_ca_lam.sql` | Ca làm, giờ mở cửa và đề xuất đổi ca |
+| `06_dang_ky_va_chot_lich.sql` | Đăng ký lịch, phân công ca, chốt lịch, yêu cầu sửa lịch |
+| `07_tu_dong_xep_lich.sql` | Quy định xếp lịch từng người và tự xếp lịch |
+| `08_nghi_phep_va_pass_ca.sql` | Nghỉ phép và pass ca |
+| `09_cham_cong_va_sua_cong.sql` | Chấm công vào, ra và sửa công |
+| `10_luong_va_thong_ke.sql` | Phiếu lương, bảng lương và thống kê |
+| `11_thong_bao.sql` | Thông báo trong app và nhắc lịch |
+| `12_tac_vu_hen_gio.sql` | Các tác vụ tự chạy theo giờ |
+| `13_phan_quyen_ham.sql` | Quyền gọi hàm, luôn chạy cuối |
+
+## Dựng database mới
+
+1. Tạo dự án Supabase mới. Trong Database → Extensions, bật `pg_net` và `pg_cron`.
+2. Vào SQL Editor, chạy lần lượt từ file 01 đến file 13.
+3. Tạo tài khoản admin đầu tiên. Thay ba chỗ trong ngoặc nhọn rồi chạy, không lưu lại vào Git:
+
+```sql
+insert into public.nhansu (tennhansu, sdt, hashpassword, vaitro, luongtheogio, ngayvaolam)
+values ('<Họ tên>', '<Số điện thoại>',
+        extensions.crypt('<Mật khẩu>', extensions.gen_salt('bf')), 'admin', 0, current_date);
+```
+
+4. Điền cấu hình gửi email trong bảng `cauhinh`: `email_api_key`, `email_gui_tu`, `email_ten_gui`.
+5. Đổi địa chỉ và khóa công khai Supabase trong `lib/main.dart`.
+
+## Khi sửa một hàm
+
+Sửa trong file tương ứng, chạy riêng hàm đó trên Supabase rồi commit. Nếu thêm hàm mới, thêm cả dòng phân quyền vào file 13.

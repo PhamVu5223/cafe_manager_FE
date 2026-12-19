@@ -70,7 +70,7 @@ class _AdminDeleteRequestsPageState extends State<AdminDeleteRequestsPage> {
                   ? (conTk
                   ? 'Tài khoản ${y['ten']} (${y['sdt']}) sẽ bị VÔ HIỆU HÓA: chỉ còn xem được '
                   'phiếu lương, các ca sắp tới bị hủy. Dữ liệu được giữ nguyên, '
-                  'có thể kích hoạt lại ở trang Quản lý tài khoản.'
+                  'có thể kích hoạt lại ở trang Quản lý nhân sự.'
                   : 'Tài khoản này không còn, chỉ đóng yêu cầu.')
                   : 'Tài khoản ${y['ten']} được giữ nguyên, quản lý đã gửi sẽ nhận thông báo.',
               style: const TextStyle(fontSize: 13),

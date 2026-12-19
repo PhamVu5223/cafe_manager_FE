@@ -5,8 +5,8 @@ import '../for_all/fa_app_style.dart';
 import '../for_all/fa_app_session.dart';
 import '../for_all/fa_widget_nghiphep_passca.dart';
 
-/// Quản lý và admin: xem danh sách nhân viên, sửa lương theo giờ và phụ cấp
-/// mặc định của từng nhân viên.
+/// Quản lý: xem danh sách nhân viên, sửa lương theo giờ và phụ cấp mặc định
+/// của từng nhân viên. Admin dùng trang Quản lý nhân sự (ad_accounts_page.dart).
 class StaffListPage extends StatefulWidget {
   /// true khi quản lý mở trang: hiện nút "Gửi yêu cầu xóa" ở chi tiết nhân viên.
   final bool canRequestDelete;
@@ -131,82 +131,10 @@ class _StaffListPageState extends State<StaffListPage> {
     }
   }
 
-  /// Sửa lương theo giờ và phụ cấp mặc định (chỉ với nhân viên, server cũng
-  /// kiểm tra lại). Thưởng, phạt và trạng thái trả lương của từng tuần vẫn
-  /// nằm ở trang Bảng lương.
+  /// Mở hộp thoại sửa lương, lưu xong thì tải lại danh sách.
   Future<void> _suaLuong(Map<String, dynamic> n) async {
-    final luongCtl = TextEditingController(
-        text: '${((n['luongtheogio'] as num?) ?? 0).round()}');
-    final phucapCtl =
-        TextEditingController(text: '${((n['phucap'] as num?) ?? 0).round()}');
-    final formKey = GlobalKey<FormState>();
-    String? soKhongAm(String? v) {
-      final x = num.tryParse((v ?? '').trim());
-      return (x == null || x < 0) ? 'Số không hợp lệ' : null;
-    }
-
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Lương của ${n['tennhansu']}'),
-        content: SingleChildScrollView(
-          child: Form(
-            key: formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: luongCtl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                      labelText: 'Lương theo giờ',
-                      helperText: 'Ca đã chấm công giữ mức lương cũ',
-                      helperMaxLines: 2,
-                      suffixText: 'đ/giờ'),
-                  validator: soKhongAm,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: phucapCtl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                      labelText: 'Phụ cấp mặc định mỗi tuần',
-                      helperText: 'Tuần đã lưu ở Bảng lương giữ mức cũ',
-                      helperMaxLines: 3,
-                      suffixText: 'đ'),                  validator: soKhongAm,
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Hủy')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppStyle.primary),
-            onPressed: () {
-              if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
-            },
-            child: const Text('Lưu'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
-
-    try {
-      await callRpc('ql_dat_luong', {
-        'p_manhansu': n['manhansu'],
-        'p_luongtheogio': num.parse(luongCtl.text.trim()),
-        'p_phucap': num.parse(phucapCtl.text.trim()),
-      });
-      if (!mounted) return;
-      showMsg(context, 'Đã lưu lương của ${n['tennhansu']}');
-      _load();
-    } catch (e) {
-      if (mounted) showMsg(context, errText(e));
-    }
+    final daLuu = await suaLuongNhanVien(context, n);
+    if (daLuu && mounted) _load();
   }
 
   void _showDetail(Map<String, dynamic> n) {
@@ -466,5 +394,90 @@ class _StaffListPageState extends State<StaffListPage> {
         },
       ),
     );
+  }
+}
+
+/// Sửa lương theo giờ và phụ cấp mặc định (chỉ với nhân viên, server cũng
+/// kiểm tra lại). Thưởng, phạt và trạng thái trả lương của từng tuần vẫn
+/// nằm ở trang Bảng lương.
+///
+/// Dùng chung cho trang Nhân viên (quản lý) và Quản lý nhân sự (admin).
+/// Trả về true nếu đã lưu, để trang gọi hàm tải lại danh sách.
+Future<bool> suaLuongNhanVien(
+    BuildContext context, Map<String, dynamic> n) async {
+  final luongCtl = TextEditingController(
+      text: '${((n['luongtheogio'] as num?) ?? 0).round()}');
+  final phucapCtl =
+      TextEditingController(text: '${((n['phucap'] as num?) ?? 0).round()}');
+  final formKey = GlobalKey<FormState>();
+  String? soKhongAm(String? v) {
+    final x = num.tryParse((v ?? '').trim());
+    return (x == null || x < 0) ? 'Số không hợp lệ' : null;
+  }
+
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text('Lương của ${n['tennhansu']}'),
+      content: SingleChildScrollView(
+        child: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: luongCtl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                    labelText: 'Lương theo giờ',
+                    helperText: 'Ca đã chấm công giữ mức lương cũ',
+                    helperMaxLines: 2,
+                    suffixText: 'đ/giờ'),
+                validator: soKhongAm,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: phucapCtl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                    labelText: 'Phụ cấp mặc định mỗi tuần',
+                    helperText: 'Tuần đã lưu ở Bảng lương giữ mức cũ',
+                    helperMaxLines: 3,
+                    suffixText: 'đ'),
+                validator: soKhongAm,
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Hủy')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppStyle.primary),
+          onPressed: () {
+            if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
+          },
+          child: const Text('Lưu'),
+        ),
+      ],
+    ),
+  );
+  if (ok != true) return false; // bấm Hủy
+
+  try {
+    await callRpc('ql_dat_luong', {
+      'p_manhansu': n['manhansu'],
+      'p_luongtheogio': num.parse(luongCtl.text.trim()),
+      'p_phucap': num.parse(phucapCtl.text.trim()),
+    });
+    if (context.mounted) {
+      showMsg(context, 'Đã lưu lương của ${n['tennhansu']}');
+    }
+    return true;
+  } catch (e) {
+    if (context.mounted) showMsg(context, errText(e));
+    return false;
   }
 }

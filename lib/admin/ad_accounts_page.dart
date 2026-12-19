@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../for_all/fa_app_style.dart';
 import '../for_all/fa_app_session.dart';
+import '../quan_ly_va_admin/qa_danh_sach_nhan_su.dart'; // suaLuongNhanVien()
 import 'ad_chon_thoi_diem_vo_hieu_hoa.dart';
 
 class AdminAccountsPage extends StatefulWidget {
@@ -265,6 +266,12 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
     );
   }
 
+  /// Sửa lương theo giờ và phụ cấp mặc định, lưu xong thì tải lại danh sách.
+  Future<void> _suaLuong(Map<String, dynamic> n) async {
+    final daLuu = await suaLuongNhanVien(context, n);
+    if (daLuu && mounted) _load();
+  }
+
   /// Xem chi tiết 1 nhân sự (gộp từ staff_list_page.dart cũ).
   void _showDetail(Map<String, dynamic> n) {
     Widget row(String k, String v) => Padding(
@@ -480,6 +487,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
                         const Icon(Icons.more_vert, color: AppStyle.soft),
                         onSelected: (v) {
                           if (v == 'role') _changeRole(n);
+                          if (v == 'luong') _suaLuong(n);
                           if (v == 'disable') _disable(n);
                           if (v == 'activate') _activate(n);
                           if (v == 'cancel_hen') _cancelSchedule(n);
@@ -487,6 +495,10 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
                         itemBuilder: (_) => [
                           const PopupMenuItem(
                               value: 'role', child: Text('Đổi vai trò hệ thống')),
+                          if (role == 'nhan_vien') // server chỉ cho sửa lương nhân viên
+                            const PopupMenuItem(
+                                value: 'luong',
+                                child: Text('Sửa lương và phụ cấp')),
                           if (off)
                             const PopupMenuItem(
                                 value: 'activate',

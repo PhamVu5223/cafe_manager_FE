@@ -390,18 +390,10 @@ class AdminMenu extends StatelessWidget {
       items: [
         MenuItem(
           Icons.manage_accounts,
-          'Quản lý tài khoản',
+          'Quản lý nhân sự',
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const AdminAccountsPage()),
-          ),
-        ),
-        MenuItem(
-          Icons.people,
-          'Danh sách nhân sự',
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const StaffListPage()),
           ),
         ),
         MenuItem(

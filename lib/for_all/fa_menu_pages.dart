@@ -20,6 +20,7 @@ import '../quan_ly/ql_chot_ca_lam.dart';
 import '../nhan_vien/nv_dang_ky_lich_lam.dart';
 import '../quan_ly_va_admin/qa_danh_sach_nhan_su.dart';
 import '../quan_ly_va_admin/qa_thong_ke.dart';
+import '../nhan_vien/nv_cham_cong.dart';
 
 /// Tăng giá trị này để menu vẽ lại lời chào (sau khi sửa tên ở Thông tin cá nhân).
 final _profileRev = ValueNotifier<int>(0);
@@ -181,11 +182,12 @@ class _ScanButton extends StatelessWidget {
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppStyle.radius)),
         ),
-        icon: const Icon(Icons.qr_code_scanner, size: 30),
-        label: const Text('Quét mã chấm công',
+        icon: const Icon(Icons.fact_check, size: 30),
+        label: const Text('Chấm công',
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-        onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Quét mã chấm công sẽ làm sau')),
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const ChamCongPage()),
         ),
       ),
     );
@@ -336,8 +338,14 @@ class ManagerMenu extends StatelessWidget {
             MaterialPageRoute(builder: (_) => const ShiftAssignPage()),
           ),
         ),
-        const MenuItem(Icons.fact_check, 'Chấm công'),
         MenuItem(
+          Icons.fact_check,
+          'Chấm công',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const QlChamCongPage()),
+          ),
+        ),        MenuItem(
           Icons.event_busy,
           'Nghỉ phép & Pass ca',
           onTap: () => Navigator.push(
@@ -412,6 +420,14 @@ class AdminMenu extends StatelessWidget {
             context,
             MaterialPageRoute(
                 builder: (_) => const AdminDeleteRequestsPage()),
+          ),
+        ),
+        MenuItem(
+          Icons.fact_check,
+          'Chấm công',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const QlChamCongPage()),
           ),
         ),
         MenuItem(

@@ -87,6 +87,7 @@ class _AdminShiftTypesPageState extends State<AdminShiftTypesPage> {
         hesoca: double.tryParse('${c['hesoca']}') ?? 1,
         soNguoiToiThieu: int.tryParse('${c['so_nguoi_toi_thieu']}') ?? 1,
       )));
+    _lienKetGio();
   }
 
   // Có thay đổi nào CHƯA LƯU trên màn hình này so với dữ liệu đã tải không
@@ -141,6 +142,33 @@ class _AdminShiftTypesPageState extends State<AdminShiftTypesPage> {
       '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
   String _hms(TimeOfDay t) => '${_hm(t)}:00';
 
+  /// Ca đầu ngày: ca còn dùng và kết thúc sớm nhất.
+  _CaDraft? get _caDau {
+    final ds = _draft.where((r) => !r.xoa);
+    if (ds.isEmpty) return null;
+    return ds.reduce((a, b) => _mins(b.ketthuc) < _mins(a.ketthuc) ? b : a);
+  }
+
+  /// Ca cuối ngày: ca còn dùng và bắt đầu muộn nhất.
+  _CaDraft? get _caCuoi {
+    final ds = _draft.where((r) => !r.xoa);
+    if (ds.isEmpty) return null;
+    return ds.reduce((a, b) => _mins(b.batdau) >= _mins(a.batdau) ? b : a);
+  }
+
+  /// Ca đầu bắt đầu lúc mở cửa, ca cuối kết thúc lúc đóng cửa.
+  /// Hai điều kiện if ngăn ca bị ngược giờ (bắt đầu sau khi đã kết thúc).
+  void _lienKetGio() {
+    final dau = _caDau;
+    if (dau != null && _mins(_moCuaEdit) < _mins(dau.ketthuc)) {
+      dau.batdau = _moCuaEdit;
+    }
+    final cuoi = _caCuoi;
+    if (cuoi != null && _mins(_dongCuaEdit) > _mins(cuoi.batdau)) {
+      cuoi.ketthuc = _dongCuaEdit;
+    }
+  }
+
   DateTime _mondayThisWeek() {
     final n = DateTime.now();
     final today = DateTime(n.year, n.month, n.day);
@@ -149,6 +177,9 @@ class _AdminShiftTypesPageState extends State<AdminShiftTypesPage> {
 
   // ---------- kiểm tra giống phía server (để bật/tắt nút Lưu ngay trên màn hình) ----------
   String? _validate() {
+    if (_moCuaEdit != _moCua || _dongCuaEdit != _dongCua) {
+      return 'Giờ hoạt động đã đổi nhưng chưa lưu, hãy bấm "Lưu giờ hoạt động" trước.';
+    }
     final active = _draft.where((r) => !r.xoa).toList()
       ..sort((a, b) => _mins(a.batdau).compareTo(_mins(b.batdau)));
     if (active.isEmpty) return 'Phải còn lại ít nhất 1 ca làm.';
@@ -195,6 +226,7 @@ class _AdminShiftTypesPageState extends State<AdminShiftTypesPage> {
         hesoca: 1,
         isNew: true,
       ));
+      _lienKetGio();
     });
   }
 
@@ -205,6 +237,7 @@ class _AdminShiftTypesPageState extends State<AdminShiftTypesPage> {
       } else {
         r.xoa = !r.xoa;
       }
+      _lienKetGio();
     });
   }
 
@@ -446,7 +479,10 @@ class _AdminShiftTypesPageState extends State<AdminShiftTypesPage> {
                   label: 'Mở cửa',
                   value: _moCuaEdit,
                   enabled: !_coDeXuat,
-                  onPick: (t) => setState(() => _moCuaEdit = t),
+                  onPick: (t) => setState(() {
+                    _moCuaEdit = t;
+                    _lienKetGio();
+                  }),
                 ),
               ),
               const SizedBox(width: 12),
@@ -455,7 +491,10 @@ class _AdminShiftTypesPageState extends State<AdminShiftTypesPage> {
                   label: 'Đóng cửa',
                   value: _dongCuaEdit,
                   enabled: !_coDeXuat,
-                  onPick: (t) => setState(() => _dongCuaEdit = t),
+                  onPick: (t) => setState(() {
+                    _dongCuaEdit = t;
+                    _lienKetGio();
+                  }),
                 ),
               ),
             ],
@@ -530,7 +569,11 @@ class _AdminShiftTypesPageState extends State<AdminShiftTypesPage> {
                     child: _TimeField(
                       label: 'Bắt đầu',
                       value: r.batdau,
-                      onPick: (t) => setState(() => r.batdau = t),
+                      enabled: r != _caDau,
+                      onPick: (t) => setState(() {
+                        r.batdau = t;
+                        _lienKetGio();
+                      }),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -538,7 +581,11 @@ class _AdminShiftTypesPageState extends State<AdminShiftTypesPage> {
                     child: _TimeField(
                       label: 'Kết thúc',
                       value: r.ketthuc,
-                      onPick: (t) => setState(() => r.ketthuc = t),
+                      enabled: r != _caCuoi,
+                      onPick: (t) => setState(() {
+                        r.ketthuc = t;
+                        _lienKetGio();
+                      }),
                     ),
                   ),
                   const SizedBox(width: 10),

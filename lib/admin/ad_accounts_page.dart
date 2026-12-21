@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../for_all/fa_app_style.dart';
 import '../for_all/fa_app_session.dart';
-import '../for_all/fa_widget_nghiphep_passca.dart' show confirmDialog;
+import '../for_all/fa_widget_nghiphep_passca.dart';
 import '../quan_ly_va_admin/qa_danh_sach_nhan_su.dart'; // suaLuongNhanVien()
 import 'ad_chon_thoi_diem_vo_hieu_hoa.dart';
 

@@ -51,4 +51,4 @@ Muốn dùng database riêng, làm theo [sql/README.md](sql/README.md) rồi đ�
 | `lib/admin` | Quản lý nhân sự, cài đặt ca, duyệt yêu cầu |
 | `sql` | Toàn bộ bảng và hàm của database |
 | `test` | Kiểm thử Flutter và kiểm thử SQL |
-| `docs` | Thiết kế hệ thống, ERD, sơ đồ luồng, hồ sơ chấm lại |
+| `docs` | Hồ sơ chấm lại |

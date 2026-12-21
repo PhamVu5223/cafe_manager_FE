@@ -219,8 +219,15 @@ class _AdminShiftTypesPageState extends State<AdminShiftTypesPage> {
   // ---------- hành động ----------
   void _addRow() {
     setState(() {
+      // Mã ca mới không được trùng mã nào đang có trong bản nháp
+      // (kể cả ca đã lưu trước đó tên ca_moi_1, ca_moi_2...)
+      final daCo = _draft.map((r) => r.maca).toSet();
+      String ma;
+      do {
+        ma = 'ca_moi_${++_newSeq}';
+      } while (daCo.contains(ma));
       _draft.add(_CaDraft(
-        maca: 'ca_moi_${++_newSeq}',
+        maca: ma,
         batdau: _dongCua,
         ketthuc: _dongCua,
         hesoca: 1,

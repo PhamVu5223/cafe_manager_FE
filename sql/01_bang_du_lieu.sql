@@ -81,7 +81,10 @@ create table public.dangkycalam (
   ngaydangky timestamp with time zone default now() not null,
   ngaylam date not null,
   trangthai character varying(20) default 'da_dang_ky'::character varying not null,
-  tu_dong boolean default false not null
+  tu_dong boolean default false not null,
+  ca_batdau time without time zone not null,   -- giờ ca lúc xếp, trigger tự điền
+  ca_ketthuc time without time zone not null,
+  ca_heso numeric(3,2) not null
 );
 
 -- Đếm số lần đăng nhập sai
@@ -97,7 +100,7 @@ create table public.luongtuan (
   maluongtuan bigint generated always as identity not null,
   manhansu integer not null,
   tuan_tu_ngay date not null,
-  phucap numeric(10,0) default 0 not null,
+  phucap numeric(10,0),  -- null: dùng phụ cấp mặc định của tuần
   thuong numeric(10,0) default 0 not null,
   phat numeric(10,0) default 0 not null,
   ghichu character varying(255),
@@ -362,3 +365,12 @@ create table public.luongtuan_nhatky (
   luc timestamp with time zone default now() not null
 );
 alter table public.luongtuan_nhatky enable row level security;
+
+-- Phụ cấp mặc định theo từng tuần: đổi phụ cấp không làm đổi tuần cũ
+create table public.phucap_theo_tuan (
+  manhansu integer not null references public.nhansu(manhansu) on delete cascade,
+  tu_tuan date not null check (extract(isodow from tu_tuan) = 1),
+  phucap numeric(10,0) not null check (phucap >= 0),
+  primary key (manhansu, tu_tuan)
+);
+alter table public.phucap_theo_tuan enable row level security;

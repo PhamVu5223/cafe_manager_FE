@@ -135,7 +135,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
   Future<void> _addAccount() async {
     final name = TextEditingController();
     final phone = TextEditingController();
-    final luong = TextEditingController(text: '0');
+    final luong = TextEditingController(); // bắt buộc nhập, phải > 0
     final phucap = TextEditingController(text: '0');
     final formKey = GlobalKey<FormState>();
 
@@ -180,7 +180,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
                   validator: (v) {
                     final x = double.tryParse((v ?? '').trim());
                     if (x == null) return 'Nhập một số';
-                    if (x < 0) return 'Không được âm';
+                    if (x <= 0) return 'Lương theo giờ phải lớn hơn 0';
                     return null;
                   },
                 ),

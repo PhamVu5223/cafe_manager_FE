@@ -86,7 +86,7 @@ class _QuyDinhXepLichPageState extends State<QuyDinhXepLichPage> {
     if (raw.isNotEmpty) {
       gio = double.tryParse(raw);
       if (gio == null || gio <= 0) {
-        showMsg(context, 'Giờ tối đa/tuần phải là số lớn hơn 0 (hoặc để trống)');
+        showMsg(context, 'Giờ tối đa/tuần phải là số lớn hơn 0 (hoặc để trống để dùng mức chung)');
         return;
       }
     }
@@ -145,7 +145,8 @@ class _QuyDinhXepLichPageState extends State<QuyDinhXepLichPage> {
                 'Dùng cho "Xếp lịch tự động": mỗi tối thứ 5, hệ thống tự bù '
                     'các ca còn thiếu người của tuần sau, chỉ chọn người thỏa '
                     'đúng quy định dưới đây của họ. Tích ✓/✗ lưu ngay; ô giờ gõ '
-                    'xong bấm nút lưu ở cuối dòng (để trống = không giới hạn).'),
+                    'xong bấm nút lưu ở cuối dòng (để trống = dùng mức chung, mặc định 48 giờ). '
+                    'Mức này áp dụng cả khi nhân viên tự đăng ký, quản lý xếp tay và nhận pass ca.'),
             const SizedBox(height: 10),
             _bang(),
           ],

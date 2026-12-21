@@ -550,7 +550,10 @@ class _QlChamCongPageState extends State<QlChamCongPage> {
             borderRadius: BorderRadius.circular(20),
           ),
           child: Text(
-            _tenTrangThai(c['trangthai'] as String?),
+            // Ca quên chốt lịch: sửa công xong thì ca được chốt
+            c['chua_chot'] == true && c['giovao'] == null
+                ? 'Chưa chốt'
+                : _tenTrangThai(c['trangthai'] as String?),
             style: TextStyle(
                 color: _mauTrangThai(c['trangthai'] as String?),
                 fontWeight: FontWeight.w600,

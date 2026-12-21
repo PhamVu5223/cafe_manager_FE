@@ -59,6 +59,11 @@ declare u public.nhansu; e text; ma text;
 begin
   u := public._auth_nhansu(p_sdt, p_password);
   if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
+  -- Co ma phien cu thoi chua du: email dung de lay lai mat khau, nen phai vua dang nhap
+  if not exists (select 1 from public.phien_dangnhap
+                 where token = p_password and tao_luc > now() - interval '10 minutes') then
+    raise exception 'De bao ve tai khoan, hay dang xuat roi dang nhap lai truoc khi doi email';
+  end if;
   e := lower(trim(coalesce(p_email, '')));
   if length(e) > 120 or e !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then
     raise exception 'Email khong hop le';
@@ -152,6 +157,9 @@ begin
   if length(coalesce(p_matkhau_moi, '')) < 6 or length(p_matkhau_moi) > 72 then
     raise exception 'Mat khau moi phai tu 6 den 72 ky tu';
   end if;
+  if p_matkhau_moi = '123456' then
+    raise exception 'Khong duoc dung mat khau mac dinh 123456';
+  end if;
   select * into n from public.nhansu where sdt = trim(coalesce(p_sdt, ''));
   if not found or n.email is null or n.trangthai <> 'hoat_dong' then
     return jsonb_build_object('ok', false, 'ly_do', 'Ma khong hop le hoac da het han');
@@ -165,6 +173,7 @@ begin
   set hashpassword = crypt(p_matkhau_moi, gen_salt('bf')), phaidoimk = false
   where manhansu = n.manhansu;
   delete from public.phien_dangnhap where manhansu = n.manhansu;  -- dang xuat moi thiet bi
+  perform public._xoa_dem_dangnhap_sai(n.sdt);  -- dat lai xong thi dang nhap duoc ngay
   update public.maxacnhan set dadung = true where id = substr(kq, 4)::bigint;
   -- yeu cau cap lai mat khau cu (neu con cho) khong con can thiet
   update public.yeucaumatkhau set trangthai = 'da_xu_ly', ngayxuly = now()

@@ -51,15 +51,16 @@ begin
   if exists (select 1 from public.nhansu where sdt = v_sdt) then
     raise exception 'So dien thoai nay da co tai khoan';
   end if;
-  if v_luong < 0 then raise exception 'Luong theo gio khong duoc am'; end if;
+  if v_luong <= 0 then raise exception 'Luong theo gio phai lon hon 0'; end if;
   if v_phucap < 0 then raise exception 'Phu cap khong duoc am'; end if;
 
   insert into public.nhansu
     (tennhansu, sdt, hashpassword, vaitro, luongtheogio, phucap, ngayvaolam, phaidoimk)
   values
     (trim(p_ten), v_sdt, crypt(v_matkhau_macdinh, gen_salt('bf')),
-     'nhan_vien', v_luong, v_phucap, current_date, true)
+     'nhan_vien', v_luong, v_phucap, (now() at time zone 'Asia/Ho_Chi_Minh')::date, true)
   returning manhansu into new_id;
+  insert into public.phucap_theo_tuan (manhansu, tu_tuan, phucap) values (new_id, date '2000-01-03', v_phucap);
   return new_id;
 end;
 $function$;

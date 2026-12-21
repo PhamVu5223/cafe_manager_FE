@@ -24,3 +24,6 @@ select cron.schedule('xep_lich_tu_dong', '0 10 * * 4', 'select public._job_xep_l
 
 -- Thứ Năm 18:00: nhắc quản lý chốt lịch
 select cron.schedule('nhac_lich_chot_t5', '0 11 * * 4', 'select public.job_nhac_lich(''nhac_chot'')');
+
+-- Chủ nhật 20:00: nhắc lần hai nếu tuần sau chưa chốt
+select cron.schedule('nhac_chot_gap_cn', '0 13 * * 0', 'select public.job_nhac_lich(''nhac_chot_gap'')');

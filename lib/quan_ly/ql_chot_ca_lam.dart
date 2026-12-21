@@ -6,7 +6,8 @@ import '../for_all/fa_widget_nghiphep_passca.dart';
 import 'ql_quy_chuan_xeplich.dart'; // cùng thư mục quan_ly/, không đổi
 import '../for_all/fa_bang_dang_luoi.dart';
 
-/// Màn hình phân công ca & chốt lịch tuần sau (chỉ vai trò quản lý).
+/// Màn hình phân công ca & chốt lịch (chỉ vai trò quản lý).
+/// Mặc định là tuần sau; chọn "Tuần này" khi quên chốt: chỉ ca chưa bắt đầu mới sửa/chốt được.
 class ShiftAssignPage extends StatefulWidget {
   const ShiftAssignPage({super.key});
 
@@ -19,8 +20,12 @@ class _ShiftAssignPageState extends State<ShiftAssignPage> {
   bool _busy = false; // đang gửi một thao tác lên server (khóa nút, tránh bấm đúp)
   String? _error;
 
-  // Dữ liệu tuần sau do server trả về
+  /// 0 = tuần này (dùng khi quên chốt), 1 = tuần sau
+  int _tuan = 1;
+
+  // Dữ liệu tuần đang xem do server trả về
   String _tuNgay = '';
+  DateTime? _bayGio; // giờ Việt Nam lúc tải, để biết ca nào đã bắt đầu
   String _denNgay = '';
   String _trangThai = 'trong'; // trong | du_kien | da_chot
   List<Map<String, dynamic>> _ca = []; // các ca trong ngày (sáng/chiều/tối...)
@@ -49,12 +54,13 @@ class _ShiftAssignPageState extends State<ShiftAssignPage> {
       });
     }
     try {
-      final r = Map<String, dynamic>.from(await callRpc('ql_lich_tuan_sau') as Map);
+      final r = Map<String, dynamic>.from(await callRpc('ql_lich_tuan_sau', {'p_tuan': _tuan}) as Map);
       if (!mounted) return;
       setState(() {
         _tuNgay = '${r['tu_ngay']}';
         _denNgay = '${r['den_ngay']}';
         _trangThai = '${r['trangthai']}';
+        _bayGio = DateTime.tryParse('${r['bay_gio']}');
         _ca = asList(r['ca']);
         _nhansu = asList(r['nhansu']);
         _dangKy = asList(r['dang_ky']);
@@ -126,7 +132,19 @@ class _ShiftAssignPageState extends State<ShiftAssignPage> {
     return false;
   }
 
-  int get _soDuKien => _dangKy.where((x) => x['trangthai'] == 'da_dang_ky').length;
+  /// Ca (ngày, ca) đã bắt đầu chưa. Ca đã bắt đầu thì không thêm/bỏ/chốt nữa,
+  /// nếu nhân viên đã làm thì sửa ở trang Chấm công.
+  bool _daBatDau(String ngay, String maca) {
+    if (_tuan == 1 || _bayGio == null) return false;
+    final c = _ca.firstWhere((c) => '${c['maca']}' == maca, orElse: () => const {});
+    final bd = DateTime.tryParse('$ngay ${hm(c['giobatdau'])}');
+    return bd != null && !bd.isAfter(_bayGio!);
+  }
+
+  /// Số ca dự kiến còn chốt được (tuần này: chỉ ca chưa bắt đầu).
+  int get _soDuKien => _dangKy
+      .where((x) => x['trangthai'] == 'da_dang_ky' && x['da_bat_dau'] != true)
+      .length;
   int get _soYeuCauCho => _yeuCau.where((x) => x['trangthai'] == 'cho_xu_ly').length;
 
   // ---------------------------------------------------------------------
@@ -136,6 +154,10 @@ class _ShiftAssignPageState extends State<ShiftAssignPage> {
   /// Chạm vào chỗ trống của một ô: mở bảng chọn người để THÊM vào ca (ngày, ca).
   /// (Xóa / khôi phục thì chạm thẳng vào tên trong bảng, không cần mở cửa sổ.)
   Future<void> _openCell(String ngay, String maca) async {
+    if (_daBatDau(ngay, maca)) {
+      showMsg(context, 'Ca này đã bắt đầu, không xếp thêm được. Nếu nhân viên đã làm, hãy sửa ở trang Chấm công.');
+      return;
+    }
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -208,8 +230,13 @@ class _ShiftAssignPageState extends State<ShiftAssignPage> {
   }
 
   /// Chạm vào tên: bật/tắt "xóa tạm" (làm mờ). Chỉ đổi trên màn hình, chưa gửi lên server.
-  void _toggleDel(int madangky) {
+  void _toggleDel(Map<String, dynamic> r) {
     if (_busy) return;
+    final madangky = r['madangky'] as int;
+    if (r['da_bat_dau'] == true) {
+      showMsg(context, 'Ca này đã bắt đầu, không bỏ được. Nếu cần, hãy sửa ở trang Chấm công.');
+      return;
+    }
     setState(() {
       if (!_toDel.remove(madangky)) _toDel.add(madangky);
     });
@@ -230,12 +257,14 @@ class _ShiftAssignPageState extends State<ShiftAssignPage> {
       context,
       title: 'Chốt lịch tuần ${dm(_tuNgay)} - ${dm(_denNgay)}?',
       message: 'Có $_soDuKien ca dự kiến sẽ được chốt và nhân viên có ca sẽ nhận thông báo.\n\n'
+          '${_tuan == 0 ? 'Đây là tuần đang chạy: chỉ chốt ca chưa bắt đầu. Ca đã qua mà nhân viên có làm thì sửa ở trang Chấm công.\n\n' : ''}'
           'Sau khi chốt, nhân viên không tự sửa lịch nữa (chỉ Pass ca hoặc nhờ quản lý).'
           '${_soYeuCauCho > 0 ? '\n\nLưu ý: còn $_soYeuCauCho yêu cầu chỉnh sửa chưa xử lý.' : ''}',
       okText: 'Chốt lịch',
     );
     if (!ok) return;
-    await _run(() => callRpc('ql_chot_lich'), okMsg: 'Đã chốt lịch tuần sau');
+    await _run(() => callRpc('ql_chot_lich', {'p_tuan': _tuan}),
+        okMsg: _tuan == 0 ? 'Đã chốt các ca chưa bắt đầu của tuần này' : 'Đã chốt lịch tuần sau');
   }
 
   /// Xử lý yêu cầu chỉnh sửa của nhân viên: đã xử lý (tuchoi=false) hoặc từ chối.
@@ -329,7 +358,7 @@ class _ShiftAssignPageState extends State<ShiftAssignPage> {
     final hasDel = _toDel.isNotEmpty;
     final canChot = !_busy &&
         !hasDel &&
-        (_soDuKien > 0 || _trangThai == 'du_kien');
+        (_soDuKien > 0 || (_tuan == 1 && _trangThai == 'du_kien'));
     final chotLabel = _soDuKien > 0
         ? 'Chốt lịch ($_soDuKien ca)'
         : switch (_trangThai) {
@@ -418,6 +447,21 @@ class _ShiftAssignPageState extends State<ShiftAssignPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Chọn tuần: tuần này dùng khi quên chốt lịch
+          SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(value: 0, label: Text('Tuần này')),
+              ButtonSegment(value: 1, label: Text('Tuần sau')),
+            ],
+            selected: {_tuan},
+            onSelectionChanged: (_busy || _toDel.isNotEmpty)
+                ? null
+                : (v) {
+                    setState(() => _tuan = v.first);
+                    _load();
+                  },
+          ),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
@@ -433,6 +477,13 @@ class _ShiftAssignPageState extends State<ShiftAssignPage> {
             'Chạm vào TÊN để xóa tạm (tên mờ đi), chạm lần nữa để khôi phục. Chạm chỗ trống của ô để thêm người. Bấm "Lưu lịch" để xóa hẳn các tên đang mờ (nhân viên không bị báo).',
             style: TextStyle(fontSize: 13, color: AppStyle.soft),
           ),
+          if (_tuan == 0) ...[
+            const SizedBox(height: 6),
+            const Text(
+              'Tuần đang chạy: chỉ thêm, bỏ, chốt được ca chưa bắt đầu.',
+              style: TextStyle(fontSize: 13, color: kAmber, fontWeight: FontWeight.w600),
+            ),
+          ],
           const SizedBox(height: 8),
           Row(
             children: const [
@@ -499,7 +550,7 @@ class _ShiftAssignPageState extends State<ShiftAssignPage> {
         '${r['ten']}',
         r['trangthai'] == 'da_chot' ? kGreen : kAmber,
         faded: _toDel.contains(r['madangky']),
-        onTap: () => _toggleDel(r['madangky'] as int),
+        onTap: () => _toggleDel(r),
         icon: r['tu_dong'] == true ? Icons.smart_toy_outlined : null,
       ),
   ];
@@ -541,4 +592,4 @@ class _Legend extends StatelessWidget {
       ],
     );
   }
-}
+}

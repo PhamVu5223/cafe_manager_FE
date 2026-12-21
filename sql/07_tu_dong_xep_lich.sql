@@ -93,7 +93,7 @@ begin
     into v_max_ngay, v_max_tuan;
 
   for v_ca in select maca, giobatdau, gioketthuc, so_nguoi_toi_thieu
-              from public.calam where hoat_dong order by giobatdau
+              from public._ds_ca_ngay(t0) order by giobatdau
   loop
     v_gio_ca := extract(epoch from (v_ca.gioketthuc - v_ca.giobatdau)) / 3600.0;
 
@@ -111,6 +111,7 @@ begin
         from public.nhansu n
         where n.vaitro = 'nhan_vien'
           and n.trangthai = 'hoat_dong'
+          and n.luongtheogio > 0   -- chua co luong gio thi khong xep
           and (n.ngay_cuoi_lam is null or n.ngay_cuoi_lam >= v_ngay)
           and not public._dang_nghi(n.manhansu, v_ngay)
           and not public._trung_ca(n.manhansu, v_ngay, v_ca.maca)
@@ -124,7 +125,7 @@ begin
               <= coalesce((select q.gio_toi_da_tuan from public.quydinh_xeplich q
                            where q.manhansu = n.manhansu), v_max_tuan)
           -- Gio toi da / ngay
-          and v_gio_ca + coalesce((select sum(public._gio_ca(h.maca)) from public.dangkycalam h
+          and v_gio_ca + coalesce((select sum(extract(epoch from (h.ca_ketthuc - h.ca_batdau)) / 3600.0) from public.dangkycalam h
                                    where h.manhansu = n.manhansu and h.ngaylam = v_ngay
                                      and h.trangthai <> 'da_huy'), 0) <= v_max_ngay
           -- Ca gay / xuyen ca, xet voi cac ca KHAC (khong trung gio, da
@@ -132,13 +133,12 @@ begin
           and not exists (
             select 1
             from public.dangkycalam d2
-            join public.calam c2 on c2.maca = d2.maca
             where d2.manhansu = n.manhansu and d2.ngaylam = v_ngay and d2.trangthai <> 'da_huy'
               and (
-                   ( (c2.gioketthuc = v_ca.giobatdau or v_ca.gioketthuc = c2.giobatdau)
+                   ( (d2.ca_ketthuc = v_ca.giobatdau or v_ca.gioketthuc = d2.ca_batdau)
                      and not coalesce((select cho_phep_xuyen_ca from public.quydinh_xeplich
                                        where manhansu = n.manhansu), true) )
-                or ( c2.gioketthuc <> v_ca.giobatdau and v_ca.gioketthuc <> c2.giobatdau
+                or ( d2.ca_ketthuc <> v_ca.giobatdau and v_ca.gioketthuc <> d2.ca_batdau
                      and not coalesce((select cho_phep_ca_gay from public.quydinh_xeplich
                                        where manhansu = n.manhansu), true) )
               )
@@ -170,7 +170,7 @@ CREATE OR REPLACE FUNCTION public._gio_du_kien_tuan(p_nhansu integer, p_t0 date)
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-  select coalesce(sum(public._gio_ca(d.maca)), 0)
+  select coalesce(sum(extract(epoch from (d.ca_ketthuc - d.ca_batdau)) / 3600.0), 0)
   from public.dangkycalam d
   where d.manhansu = p_nhansu and d.trangthai <> 'da_huy'
     and d.ngaylam between p_t0 and p_t0 + 6;
@@ -179,3 +179,37 @@ $function$;
 -- Giới hạn giờ tự xếp; để trống thì dùng 10 giờ/ngày và 48 giờ/tuần
 insert into public.cauhinh (khoa, giatri) values ('xeplich_gio_toi_da_ngay', '');
 insert into public.cauhinh (khoa, giatri) values ('xeplich_gio_toi_da_tuan', '');
+
+-- Báo lỗi nếu một người vượt số giờ tối đa trong ngày hoặc trong tuần
+CREATE OR REPLACE FUNCTION public._kiem_tra_gio_toi_da(p_nhansu integer, p_ngay date)
+ RETURNS void
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+declare
+  t0 date := date_trunc('week', p_ngay::timestamp)::date;
+  v_max_ngay numeric; v_max_tuan numeric; g_ngay numeric; g_tuan numeric; v_ten text;
+begin
+  select coalesce((select nullif(giatri, '')::numeric from public.cauhinh where khoa = 'xeplich_gio_toi_da_ngay'), 10),
+         coalesce((select q.gio_toi_da_tuan from public.quydinh_xeplich q where q.manhansu = p_nhansu),
+                  (select nullif(giatri, '')::numeric from public.cauhinh where khoa = 'xeplich_gio_toi_da_tuan'), 48)
+    into v_max_ngay, v_max_tuan;
+
+  select coalesce(sum(extract(epoch from (ca_ketthuc - ca_batdau)) / 3600.0) filter (where ngaylam = p_ngay), 0),
+         coalesce(sum(extract(epoch from (ca_ketthuc - ca_batdau)) / 3600.0), 0)
+    into g_ngay, g_tuan
+  from public.dangkycalam
+  where manhansu = p_nhansu and ngaylam between t0 and t0 + 6 and trangthai <> 'da_huy';
+
+  select tennhansu into v_ten from public.nhansu where manhansu = p_nhansu;
+  if g_ngay > v_max_ngay then
+    raise exception '% se lam % gio ngay %, vuot muc toi da % gio moi ngay',
+      v_ten, round(g_ngay, 1), to_char(p_ngay, 'DD/MM'), v_max_ngay;
+  end if;
+  if g_tuan > v_max_tuan then
+    raise exception '% se lam % gio trong tuan, vuot muc toi da % gio moi tuan',
+      v_ten, round(g_tuan, 1), v_max_tuan;
+  end if;
+end;
+$function$;

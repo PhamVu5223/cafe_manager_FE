@@ -47,11 +47,8 @@ begin
     'toi', u.manhansu,
     'trangthai', tt,
     'ca', coalesce((select jsonb_agg(jsonb_build_object(
-            'maca', c.maca, 'giobatdau', c.giobatdau, 'gioketthuc', c.gioketthuc)
-            order by c.giobatdau) from public.calam c
-            where c.hoat_dong or exists (select 1 from public.dangkycalam x
-                   where x.maca = c.maca and x.trangthai <> 'da_huy'
-                     and x.ngaylam between t0 and t0 + 6)), '[]'::jsonb),
+            'maca', k.maca, 'giobatdau', k.giobatdau, 'gioketthuc', k.gioketthuc)
+            order by k.giobatdau) from public._ca_cua_tuan(t0) k), '[]'::jsonb),
     'dang_ky', coalesce((select jsonb_agg(jsonb_build_object(
             'ngaylam', d.ngaylam, 'maca', d.maca, 'manhansu', d.manhansu,
             'ten', n.tennhansu, 'trangthai', d.trangthai)
@@ -126,7 +123,7 @@ begin
     d := (e->>'ngaylam')::date;
     m := e->>'maca';
     if d < t0 or d > t0 + 6 then raise exception 'Chi duoc dang ky ca cua tuan sau'; end if;
-    if not exists (select 1 from public.calam where maca = m and hoat_dong) then
+    if not exists (select 1 from public._ca_theo_ngay(m, d)) then
       raise exception 'Ca khong ton tai hoac da ngung dung';
     end if;
   end loop;
@@ -153,16 +150,22 @@ begin
 
   -- Khong cho mot nguoi dang ky hai ca trung gio trong cung ngay
   select to_char(a.ngaylam, 'DD/MM') into v_trung
-  from public.dangkycalam a join public.calam ca on ca.maca = a.maca
+  from public.dangkycalam a
   join public.dangkycalam b on b.manhansu = a.manhansu and b.ngaylam = a.ngaylam and b.madangky > a.madangky
-  join public.calam cb on cb.maca = b.maca
   where a.manhansu = u.manhansu and a.ngaylam between t0 and t0 + 6
     and a.trangthai <> 'da_huy' and b.trangthai <> 'da_huy'
-    and ca.giobatdau < cb.gioketthuc and cb.giobatdau < ca.gioketthuc
+    and a.ca_batdau < b.ca_ketthuc and b.ca_batdau < a.ca_ketthuc
   order by a.ngaylam limit 1;
   if v_trung is not null then
     raise exception 'Ngay % co hai ca trung gio, hay bo bot mot ca', v_trung;
   end if;
+
+  -- [V7] Khong vuot so gio toi da moi ngay, moi tuan
+  for d in select distinct x.ngaylam from public.dangkycalam x
+           where x.manhansu = u.manhansu and x.ngaylam between t0 and t0 + 6
+             and x.trangthai <> 'da_huy' loop
+    perform public._kiem_tra_gio_toi_da(u.manhansu, d);
+  end loop;
 
   select count(*) into n_tong from public.dangkycalam
   where manhansu = u.manhansu and ngaylam between t0 and t0 + 6 and trangthai <> 'da_huy';
@@ -240,7 +243,7 @@ end;
 $function$;
 
 -- Dữ liệu trang Phân công ca
-CREATE OR REPLACE FUNCTION public.ql_lich_tuan_sau(p_sdt text, p_password text)
+CREATE OR REPLACE FUNCTION public.ql_lich_tuan_sau(p_sdt text, p_password text, p_tuan integer DEFAULT 1)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -248,12 +251,16 @@ CREATE OR REPLACE FUNCTION public.ql_lich_tuan_sau(p_sdt text, p_password text)
 AS $function$
 declare
   u public.nhansu;
-  t0 date := date_trunc('week', (now() at time zone 'Asia/Ho_Chi_Minh'))::date + 7;
+  bay_gio timestamp := now() at time zone 'Asia/Ho_Chi_Minh';
+  t0 date;
   tt text;
 begin
   u := public._auth_nhansu(p_sdt, p_password);
   if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
   if u.vaitro <> 'quan_ly' then raise exception 'Chi quan ly moi duoc phan cong ca'; end if;
+  -- 0: tuan dang chay (khi quen chot), 1: tuan sau
+  if p_tuan is null or p_tuan not in (0, 1) then raise exception 'Chi xem duoc tuan nay va tuan sau'; end if;
+  t0 := date_trunc('week', bay_gio)::date + 7 * p_tuan;
 
   select case
            when exists (select 1 from public.chotlich where tuan_tu_ngay = t0)
@@ -267,15 +274,12 @@ begin
            else 'du_kien' end into tt;
 
   return jsonb_build_object(
-    'tu_ngay', t0, 'den_ngay', t0 + 6, 'trangthai', tt,
+    'tu_ngay', t0, 'den_ngay', t0 + 6, 'trangthai', tt, 'tuan', p_tuan, 'bay_gio', bay_gio,
     'da_chot_luc', (select ngaychot from public.chotlich where tuan_tu_ngay = t0),
     'ca', coalesce((select jsonb_agg(jsonb_build_object(
-            'maca', c.maca, 'giobatdau', c.giobatdau, 'gioketthuc', c.gioketthuc,
-            'so_nguoi_toi_thieu', c.so_nguoi_toi_thieu)
-            order by c.giobatdau) from public.calam c
-            where c.hoat_dong or exists (select 1 from public.dangkycalam x
-                   where x.maca = c.maca and x.trangthai <> 'da_huy'
-                     and x.ngaylam between t0 and t0 + 6)), '[]'::jsonb),
+            'maca', k.maca, 'giobatdau', k.giobatdau, 'gioketthuc', k.gioketthuc,
+            'so_nguoi_toi_thieu', k.so_nguoi_toi_thieu)
+            order by k.giobatdau) from public._ca_cua_tuan(t0) k), '[]'::jsonb),
     'nhansu', coalesce((select jsonb_agg(jsonb_build_object(
             'manhansu', n.manhansu, 'ten', n.tennhansu, 'vaitro', n.vaitro)
             order by n.tennhansu)
@@ -283,7 +287,7 @@ begin
     'dang_ky', coalesce((select jsonb_agg(jsonb_build_object(
             'madangky', d.madangky, 'ngaylam', d.ngaylam, 'maca', d.maca,
             'manhansu', d.manhansu, 'ten', n.tennhansu, 'trangthai', d.trangthai,
-            'tu_dong', d.tu_dong)
+            'tu_dong', d.tu_dong, 'da_bat_dau', (d.ngaylam + d.ca_batdau) <= bay_gio)
             order by d.ngaylam, d.maca, n.tennhansu)
             from public.dangkycalam d
             join public.nhansu n on n.manhansu = d.manhansu
@@ -312,21 +316,28 @@ CREATE OR REPLACE FUNCTION public.ql_gan_ca(p_sdt text, p_password text, p_manha
 AS $function$
 declare
   u public.nhansu; v public.nhansu;
-  t0 date := date_trunc('week', (now() at time zone 'Asia/Ho_Chi_Minh'))::date + 7;
+  bay_gio timestamp := now() at time zone 'Asia/Ho_Chi_Minh';
+  t0 date := date_trunc('week', (now() at time zone 'Asia/Ho_Chi_Minh'))::date + 7;  -- thu Hai tuan sau
+  v_bd time;
 begin
   u := public._auth_nhansu(p_sdt, p_password);
   if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
   if u.vaitro <> 'quan_ly' then raise exception 'Chi quan ly moi duoc phan cong ca'; end if;
-  if p_ngaylam is null or p_ngaylam < t0 or p_ngaylam > t0 + 6 then
-    raise exception 'Chi phan cong duoc cho tuan sau';
+  if p_ngaylam is null or p_ngaylam < t0 - 7 or p_ngaylam > t0 + 6 then
+    raise exception 'Chi phan cong duoc cho tuan nay va tuan sau';
   end if;
-  if not exists (select 1 from public.calam where maca = p_maca and hoat_dong) then
-    raise exception 'Ca khong ton tai hoac da ngung dung';
+  select k.giobatdau into v_bd from public._ca_theo_ngay(p_maca, p_ngaylam) k;
+  if not found then raise exception 'Ca khong ton tai hoac da ngung dung'; end if;
+  if p_ngaylam + v_bd <= bay_gio then
+    raise exception 'Ca nay da bat dau, khong xep them nguoi duoc. Neu ho da lam, hay sua cong';
   end if;
   select * into v from public.nhansu where manhansu = p_manhansu;
   if v.vaitro = 'quan_ly' then raise exception 'Chi xep ca cho nhan vien, quan ly khong di ca'; end if;
   if v.manhansu is null or v.vaitro <> 'nhan_vien' or v.trangthai <> 'hoat_dong' then
     raise exception 'Nhan su khong hop le';
+  end if;
+  if v.luongtheogio <= 0 then
+    raise exception '% chua co luong gio, hay dat luong truoc khi xep ca', v.tennhansu;
   end if;
   if public._dang_nghi(v.manhansu, p_ngaylam) then
     raise exception '% dang nghi phep vao ngay nay', v.tennhansu;
@@ -337,12 +348,13 @@ begin
 
   insert into public.dangkycalam (manhansu, maca, ngaylam, trangthai)
   values (v.manhansu, p_maca, p_ngaylam, 'da_chot');
+  perform public._kiem_tra_gio_toi_da(v.manhansu, p_ngaylam);  -- [V7]
 
   if v.manhansu <> u.manhansu then
     insert into public.thongbao (manhansu_nhan, manhansu_gui, loai, tieude, noidung, tuan_tu_ngay)
     values (v.manhansu, u.manhansu, 'phan_cong_ca', 'Bạn được xếp thêm ca',
             u.tennhansu || ' xếp bạn vào ' || lower(public._ten_ca(p_maca)) || ' ngày '
-            || to_char(p_ngaylam, 'DD/MM') || '.', t0);
+            || to_char(p_ngaylam, 'DD/MM') || '.', date_trunc('week', p_ngaylam::timestamp)::date);
   end if;
   return jsonb_build_object('ok', true);
 end;
@@ -366,8 +378,8 @@ begin
   foreach id in array coalesce(p_ds, '{}') loop
     select * into d from public.dangkycalam where madangky = id for update;
     if d.madangky is null or d.trangthai = 'da_huy' then continue; end if;  -- da bi xoa truoc do
-    if d.ngaylam < t0 or d.ngaylam > t0 + 6 then
-      raise exception 'Chi sua duoc lich tuan sau';
+    if d.ngaylam > t0 + 6 or d.ngaylam + d.ca_batdau <= (now() at time zone 'Asia/Ho_Chi_Minh') then
+      raise exception 'Chi bo duoc ca chua bat dau cua tuan nay va tuan sau';
     end if;
     if exists (select 1 from public.chamcong where madangky = d.madangky) then
       raise exception 'Ca nay da co cham cong, khong the bo';
@@ -375,6 +387,12 @@ begin
     update public.dangkycalam set trangthai = 'da_huy' where madangky = d.madangky;
     update public.yeucaudoica set trangthai = 'tu_choi', ngayphanhoi = now()
     where madangky = d.madangky and trangthai in ('cho_nguoi_nhan', 'cho_duyet');
+    if d.trangthai = 'da_chot' then   -- nhan vien da thay lich chot nen phai bao
+      insert into public.thongbao (manhansu_nhan, manhansu_gui, loai, tieude, noidung)
+      values (d.manhansu, u.manhansu, 'thong_bao', 'Ca làm của bạn đã bị hủy',
+              public._ten_ca(d.maca) || ' ngày ' || to_char(d.ngaylam, 'DD/MM')
+              || ' đã được quản lý bỏ khỏi lịch.');
+    end if;
     n := n + 1;
   end loop;
   return jsonb_build_object('ok', true, 'so_ca_xoa', n);
@@ -382,7 +400,7 @@ end;
 $function$;
 
 -- Chốt lịch tuần sau và báo nhân viên
-CREATE OR REPLACE FUNCTION public.ql_chot_lich(p_sdt text, p_password text)
+CREATE OR REPLACE FUNCTION public.ql_chot_lich(p_sdt text, p_password text, p_tuan integer DEFAULT 1)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -390,20 +408,34 @@ CREATE OR REPLACE FUNCTION public.ql_chot_lich(p_sdt text, p_password text)
 AS $function$
 declare
   u public.nhansu;
-  t0 date := date_trunc('week', (now() at time zone 'Asia/Ho_Chi_Minh'))::date + 7;
-  n int; r record; tuan text;
+  bay_gio timestamp := now() at time zone 'Asia/Ho_Chi_Minh';
+  t0 date;
+  n int; r record; tuan text; v_ten text;
 begin
   u := public._auth_nhansu(p_sdt, p_password);
   if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
   if u.vaitro <> 'quan_ly' then raise exception 'Chi quan ly moi duoc chot lich'; end if;
+  -- 0: tuan dang chay, dung khi quen chot. Ca da bat dau thi khong chot bu, phai sua cong
+  if p_tuan is null or p_tuan not in (0, 1) then raise exception 'Chi chot duoc tuan nay va tuan sau'; end if;
+  t0 := date_trunc('week', bay_gio)::date + 7 * p_tuan;
+
+  -- [V2] Chua co luong gio thi khong chot, tranh cham cong voi muc 0 dong
+  select string_agg(distinct n0.tennhansu, ', ') into v_ten
+  from public.dangkycalam d join public.nhansu n0 on n0.manhansu = d.manhansu
+  where d.ngaylam between t0 and t0 + 6 and d.trangthai = 'da_dang_ky'
+    and d.ngaylam + d.ca_batdau > bay_gio and n0.luongtheogio <= 0;
+  if v_ten is not null then
+    raise exception 'Chua dat luong gio cho: %. Hay dat luong o danh sach nhan vien truoc khi chot', v_ten;
+  end if;
 
   update public.dangkycalam set trangthai = 'da_chot'
-  where ngaylam between t0 and t0 + 6 and trangthai = 'da_dang_ky';
+  where ngaylam between t0 and t0 + 6 and trangthai = 'da_dang_ky'
+    and ngaylam + ca_batdau > bay_gio;
   get diagnostics n = row_count;
 
   if n = 0 and not exists (select 1 from public.dangkycalam
                            where ngaylam between t0 and t0 + 6 and trangthai = 'da_chot') then
-    raise exception 'Tuan sau chua co ca nao de chot';
+    raise exception 'Tuan nay chua co ca nao chua bat dau de chot';
   end if;
 
   insert into public.chotlich (tuan_tu_ngay, manhansu_chot) values (t0, u.manhansu)
@@ -468,9 +500,29 @@ CREATE OR REPLACE FUNCTION public._trung_ca(p_nhansu integer, p_ngay date, p_mac
 AS $function$
   select exists (
     select 1
-    from public.dangkycalam d
-    join public.calam c  on c.maca = d.maca
-    join public.calam c0 on c0.maca = p_maca
+    from public.dangkycalam d, public._ca_theo_ngay(p_maca, p_ngay) c0
     where d.manhansu = p_nhansu and d.ngaylam = p_ngay and d.trangthai <> 'da_huy'
-      and c.giobatdau < c0.gioketthuc and c0.giobatdau < c.gioketthuc);
+      and d.ca_batdau < c0.gioketthuc and c0.giobatdau < d.ca_ketthuc);
 $function$;
+
+-- Trigger: lưu giờ và hệ số của ca vào dòng đăng ký, để đổi ca sau này không làm sai dữ liệu cũ
+CREATE OR REPLACE FUNCTION public._gan_gio_ca()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+begin
+  if new.ca_batdau is null then
+    select k.giobatdau, k.gioketthuc, k.hesoca into new.ca_batdau, new.ca_ketthuc, new.ca_heso
+    from public._ca_theo_ngay(new.maca, new.ngaylam) k;
+    if not found then
+      raise exception 'Ca % khong co vao ngay %', new.maca, to_char(new.ngaylam, 'DD/MM/YYYY');
+    end if;
+  end if;
+  return new;
+end;
+$function$;
+
+-- Gắn trigger
+CREATE TRIGGER trg_gan_gio_ca BEFORE INSERT ON public.dangkycalam FOR EACH ROW EXECUTE FUNCTION _gan_gio_ca();

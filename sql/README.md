@@ -28,6 +28,8 @@ Các file trong `nang_cap/` chạy trên Supabase đang dùng, mỗi file một 
 | --- | --- |
 | `nang_cap/14_sua_cong_va_luong.sql` | Giờ công theo khung ca, khóa tuần đã trả lương, quản lý không đi ca |
 | `nang_cap/15_ca_trung_gio_va_pass_ca.sql` | Chặn đăng ký ca trùng giờ, kiểm tra ngày làm cuối khi pass ca |
+| `nang_cap/16_sua_loi_luong_va_cham_cong.sql` | Chặn trả lương khi còn ca chưa chấm ra hoặc tổng âm, bỏ phụ cấp khi vắng cả tuần, chấm ra ca tối sau nửa đêm |
+| `nang_cap/17_sua_loi_quy_trinh_va_thiet_ke.sql` | Chốt và xếp ca tuần đang chạy khi quên chốt, lưu giờ ca vào từng dòng đăng ký, phụ cấp theo tuần, lương giờ phải lớn hơn 0, giờ tối đa ở mọi cách xếp, chặn pass ca đã chấm. Có đổi bảng: sao lưu bằng file 45 trước khi chạy |
 
 ## Dựng database mới
 
@@ -47,3 +49,7 @@ values ('<Họ tên>', '<Số điện thoại>',
 ## Khi sửa một hàm
 
 Sửa trong file tương ứng, chạy riêng hàm đó trên Supabase rồi commit. Nếu thêm hàm mới, thêm cả dòng phân quyền vào file 13.
+
+## Kiểm thử
+
+`bash test/sql/chay_kiem_thu.sh` dựng một database PostgreSQL tạm từ file 01 đến 13 rồi kiểm tra lương, chấm công và phân quyền. GitHub Actions tự chạy mỗi lần push. Không chạy trên Supabase.

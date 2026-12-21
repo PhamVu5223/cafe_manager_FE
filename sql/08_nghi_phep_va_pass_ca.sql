@@ -144,6 +144,7 @@ CREATE OR REPLACE FUNCTION public.ql_xuly_nghiphep(p_sdt text, p_password text, 
 AS $function$
 declare
   u public.nhansu; x public.nghiphep; n_ca int := 0; v_tieude text; v_nd text;
+  homnay date := (now() at time zone 'Asia/Ho_Chi_Minh')::date;
 begin
   u := public._auth_nhansu(p_sdt, p_password);
   if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
@@ -152,6 +153,10 @@ begin
   select * into x from public.nghiphep where manghiphep = p_ma for update;
   if not found then raise exception 'Khong tim thay don nghi phep'; end if;
   if x.trangthai <> 'cho_duyet' then raise exception 'Don nay da duoc xu ly hoac da huy'; end if;
+
+  if coalesce(p_duyet, false) and x.tungay < homnay then
+    raise exception 'Don nghi tu % da qua ngay bat dau nen khong duyet duoc. Hay tu choi; neu can, sua cong cac ca do', to_char(x.tungay, 'DD/MM');
+  end if;
 
   if coalesce(p_duyet, false) then
     -- huy pass ca dang cho cua cac ca se bi huy
@@ -211,13 +216,14 @@ begin
     'ca', coalesce((
       select jsonb_agg(jsonb_build_object(
         'madangky', d.madangky, 'ngaylam', d.ngaylam, 'maca', d.maca,
-        'giobatdau', c.giobatdau, 'gioketthuc', c.gioketthuc,
+        'giobatdau', d.ca_batdau, 'gioketthuc', d.ca_ketthuc,
         'dang_cho', exists (select 1 from public.yeucaudoica y
                             where y.madangky = d.madangky and y.trangthai = 'cho_nguoi_nhan'))
-        order by d.ngaylam, c.giobatdau)
-      from public.dangkycalam d join public.calam c on c.maca = d.maca
+        order by d.ngaylam, d.ca_batdau)
+      from public.dangkycalam d
       where d.manhansu = u.manhansu and d.trangthai = 'da_chot'
-        and (d.ngaylam + c.giobatdau) > bay_gio), '[]'::jsonb));
+        and (d.ngaylam + d.ca_batdau) > bay_gio
+        and not exists (select 1 from public.chamcong ch where ch.madangky = d.madangky)), '[]'::jsonb));
 end;
 $function$;
 
@@ -265,7 +271,10 @@ begin
   select * into d from public.dangkycalam where madangky = p_madangky for update;
   if not found or d.manhansu <> u.manhansu then raise exception 'Khong tim thay ca cua ban'; end if;
   if d.trangthai <> 'da_chot' then raise exception 'Chi pass duoc ca da chot lich'; end if;
-  if (d.ngaylam + (select giobatdau from public.calam where maca = d.maca)) <= bay_gio then
+  if exists (select 1 from public.chamcong where madangky = d.madangky) then
+    raise exception 'Ban da cham cong ca nay, khong pass duoc nua';
+  end if;
+  if (d.ngaylam + d.ca_batdau) <= bay_gio then
     raise exception 'Ca nay da bat dau hoac da qua, khong pass duoc nua';
   end if;
   if exists (select 1 from public.yeucaudoica where madangky = d.madangky and trangthai = 'cho_nguoi_nhan') then
@@ -320,28 +329,26 @@ begin
     'gui', coalesce((
       select jsonb_agg(jsonb_build_object(
         'mayeucau', y.mayeucau, 'ngaylam', d.ngaylam, 'maca', d.maca,
-        'giobatdau', c.giobatdau, 'gioketthuc', c.gioketthuc,
+        'giobatdau', d.ca_batdau, 'gioketthuc', d.ca_ketthuc,
         'doi_tac', n.tennhansu, 'lydo', y.lydo, 'trangthai', y.trangthai,
-        'het_han', (y.trangthai = 'cho_nguoi_nhan' and (d.ngaylam + c.giobatdau) <= bay_gio),
+        'het_han', (y.trangthai = 'cho_nguoi_nhan' and (d.ngaylam + d.ca_batdau) <= bay_gio),
         'ngaygui', y.ngaygui, 'ngayphanhoi', y.ngayphanhoi)
         order by (y.trangthai = 'cho_nguoi_nhan') desc, y.ngaygui desc)
       from public.yeucaudoica y
       join public.dangkycalam d on d.madangky = y.madangky
-      join public.calam c on c.maca = d.maca
       join public.nhansu n on n.manhansu = y.mansthaythe
       where y.mansyeucau = u.manhansu
         and (y.trangthai = 'cho_nguoi_nhan' or y.ngaygui > now() - interval '60 days')), '[]'::jsonb),
     'nhan', coalesce((
       select jsonb_agg(jsonb_build_object(
         'mayeucau', y.mayeucau, 'ngaylam', d.ngaylam, 'maca', d.maca,
-        'giobatdau', c.giobatdau, 'gioketthuc', c.gioketthuc,
+        'giobatdau', d.ca_batdau, 'gioketthuc', d.ca_ketthuc,
         'doi_tac', n.tennhansu, 'lydo', y.lydo, 'trangthai', y.trangthai,
-        'het_han', (y.trangthai = 'cho_nguoi_nhan' and (d.ngaylam + c.giobatdau) <= bay_gio),
+        'het_han', (y.trangthai = 'cho_nguoi_nhan' and (d.ngaylam + d.ca_batdau) <= bay_gio),
         'ngaygui', y.ngaygui, 'ngayphanhoi', y.ngayphanhoi)
         order by (y.trangthai = 'cho_nguoi_nhan') desc, y.ngaygui desc)
       from public.yeucaudoica y
       join public.dangkycalam d on d.madangky = y.madangky
-      join public.calam c on c.maca = d.maca
       join public.nhansu n on n.manhansu = y.mansyeucau
       where y.mansthaythe = u.manhansu
         and (y.trangthai = 'cho_nguoi_nhan' or y.ngaygui > now() - interval '60 days')), '[]'::jsonb));
@@ -388,7 +395,9 @@ begin
   -- Nhan: kiem tra lai moi dieu kien vi tu luc gui den nay co the da doi
   if d.manhansu <> y.mansyeucau or d.trangthai <> 'da_chot' then
     v_ly := 'Ca nay da thay doi nen yeu cau khong con hieu luc';
-  elsif (d.ngaylam + (select giobatdau from public.calam where maca = d.maca)) <= bay_gio then
+  elsif exists (select 1 from public.chamcong where madangky = d.madangky) then
+    v_ly := 'Nguoi gui da cham cong ca nay, khong nhan duoc nua';
+  elsif (d.ngaylam + d.ca_batdau) <= bay_gio then
     v_ly := 'Ca nay da bat dau, khong nhan duoc nua';
   end if;
   if v_ly is not null then
@@ -398,6 +407,7 @@ begin
   end if;
 
   if u.vaitro <> 'nhan_vien' then raise exception 'Chi nhan vien moi nhan ca duoc'; end if;
+  if u.luongtheogio <= 0 then raise exception 'Ban chua co luong gio, hay bao quan ly truoc khi nhan ca'; end if;
   if public._dang_nghi(u.manhansu, d.ngaylam) then
     raise exception 'Ban dang nghi phep vao ngay nay, khong nhan ca duoc';
   end if;
@@ -407,6 +417,7 @@ begin
 
   -- Chuyen ca sang nguoi nhan (giu nguyen trang thai da_chot)
   update public.dangkycalam set manhansu = u.manhansu where madangky = d.madangky;
+  perform public._kiem_tra_gio_toi_da(u.manhansu, d.ngaylam);  -- [V7]
   update public.yeucaudoica set trangthai = 'hoan_tat', ngayphanhoi = now()
   where mayeucau = y.mayeucau;
 
@@ -462,15 +473,14 @@ begin
   return coalesce((
     select jsonb_agg(jsonb_build_object(
       'mayeucau', y.mayeucau, 'ngaylam', d.ngaylam, 'maca', d.maca,
-      'giobatdau', c.giobatdau, 'gioketthuc', c.gioketthuc,
+      'giobatdau', d.ca_batdau, 'gioketthuc', d.ca_ketthuc,
       'nguoi_gui', g.tennhansu, 'nguoi_nhan', r.tennhansu,
       'lydo', y.lydo, 'trangthai', y.trangthai,
-      'het_han', (y.trangthai = 'cho_nguoi_nhan' and (d.ngaylam + c.giobatdau) <= bay_gio),
+      'het_han', (y.trangthai = 'cho_nguoi_nhan' and (d.ngaylam + d.ca_batdau) <= bay_gio),
       'ngaygui', y.ngaygui, 'ngayphanhoi', y.ngayphanhoi)
       order by (y.trangthai = 'cho_nguoi_nhan') desc, y.ngaygui desc)
     from public.yeucaudoica y
     join public.dangkycalam d on d.madangky = y.madangky
-    join public.calam c on c.maca = d.maca
     join public.nhansu g on g.manhansu = y.mansyeucau
     join public.nhansu r on r.manhansu = y.mansthaythe
     where y.trangthai = 'cho_nguoi_nhan' or y.ngaygui > now() - interval '60 days'

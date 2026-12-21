@@ -13,7 +13,7 @@ CREATE OR REPLACE FUNCTION public.nv_ca_hom_nay(p_sdt text, p_password text)
  SECURITY DEFINER
  SET search_path TO 'public', 'extensions'
 AS $function$
-declare u public.nhansu; v_hom_nay date;
+declare u public.nhansu; v_hom_nay date; v_bay_gio timestamp := now() at time zone 'Asia/Ho_Chi_Minh';
 begin
   u := public._auth_nhansu(p_sdt, p_password);
   if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
@@ -23,20 +23,23 @@ begin
     select jsonb_agg(jsonb_build_object(
              'madangky', d.madangky,
              'maca', d.maca,
-             'giobatdau', c.giobatdau,
-             'gioketthuc', c.gioketthuc,
+             'ngaylam', d.ngaylam,
+             'giobatdau', d.ca_batdau,
+             'gioketthuc', d.ca_ketthuc,
              'machamcong', ch.machamcong,
              'giovao', ch.giovao,
              'giora', ch.giora,
              'sogiolam', ch.sogiolam,
              'trangthai', ch.trangthai)
-           order by c.giobatdau)
+           order by d.ngaylam, d.ca_batdau)
     from public.dangkycalam d
-    join public.calam c on c.maca = d.maca
     left join public.chamcong ch on ch.madangky = d.madangky
     where d.manhansu = u.manhansu
-      and d.ngaylam = v_hom_nay
       and d.trangthai = 'da_chot'
+      and (d.ngaylam = v_hom_nay
+           -- Ca toi hom qua da vao ma chua ra, con trong han 4 gio sau khi het ca
+           or (d.ngaylam = v_hom_nay - 1 and ch.giovao is not null and ch.giora is null
+               and v_bay_gio <= d.ngaylam + d.ca_ketthuc + interval '4 hours'))
   ), '[]'::jsonb);
 end;
 $function$;
@@ -55,6 +58,9 @@ begin
   u := public._auth_nhansu(p_sdt, p_password);
   if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
 
+  if u.luongtheogio <= 0 then
+    raise exception 'Ban chua co luong gio, hay bao quan ly truoc khi cham cong';
+  end if;
   v_hom_nay := (now() at time zone 'Asia/Ho_Chi_Minh')::date;
   v_gio_now := (now() at time zone 'Asia/Ho_Chi_Minh')::time;
 
@@ -69,7 +75,7 @@ begin
     raise exception 'Chi cham cong duoc dung ngay lam viec';
   end if;
 
-  select * into c from public.calam where maca = d.maca;
+  c.giobatdau := d.ca_batdau; c.gioketthuc := d.ca_ketthuc;  -- gio ca luc xep
   -- Chi cho vao ca som toi da 15 phut (doi so nay neu quan muon khac)
   if (v_hom_nay + v_gio_now) < (d.ngaylam + c.giobatdau - interval '15 minutes') then
     raise exception 'Chua den gio cham cong, chi duoc vao ca som toi da 15 phut';
@@ -124,7 +130,13 @@ begin
     raise exception 'Ban da cham cong ra ca nay roi';
   end if;
 
-  select * into c from public.calam where maca = d.maca;
+  if exists (select 1 from public.luongtuan
+             where manhansu = d.manhansu and trangthai = 'da_tra'
+               and tuan_tu_ngay = date_trunc('week', d.ngaylam::timestamp)::date) then
+    raise exception 'Tuan nay da tra luong, hay nho quan ly kiem tra lai';
+  end if;
+
+  c.giobatdau := d.ca_batdau; c.gioketthuc := d.ca_ketthuc;  -- gio ca luc xep
 
   -- Qua 4 gio sau khi het ca thi gio ra khong con dang tin, phai nho quan ly sua
   if (now() at time zone 'Asia/Ho_Chi_Minh') > d.ngaylam + c.gioketthuc + interval '4 hours' then
@@ -177,11 +189,12 @@ begin
              'manhansu', n.manhansu,
              'ten', n.tennhansu,
              'maca', d.maca,
-             'giobatdau', c.giobatdau,
-             'gioketthuc', c.gioketthuc,
+             'giobatdau', d.ca_batdau,
+             'gioketthuc', d.ca_ketthuc,
              'giovao', ch.giovao,
              'giora', ch.giora,
              'sogiolam', ch.sogiolam,
+             'chua_chot', d.trangthai = 'da_dang_ky',
              'da_tra', exists (select 1 from public.luongtuan l where l.manhansu = d.manhansu
                 and l.tuan_tu_ngay = date_trunc('week', d.ngaylam::timestamp)::date and l.trangthai = 'da_tra'),
              'sua', (select jsonb_build_object('nguoi', m.tennhansu, 'lydo', s.lydo, 'luc', s.sua_luc)
@@ -189,13 +202,14 @@ begin
                      where s.madangky = d.madangky order by s.masua desc limit 1),
              'trangthai', coalesce(ch.trangthai,
                case when v_ngay < v_hom_nay then 'vang' else null end))
-           order by c.giobatdau, n.tennhansu)
+           order by d.ca_batdau, n.tennhansu)
     from public.dangkycalam d
     join public.nhansu n on n.manhansu = d.manhansu
-    join public.calam c on c.maca = d.maca
     left join public.chamcong ch on ch.madangky = d.madangky
     where d.ngaylam = v_ngay
-      and d.trangthai = 'da_chot'
+      and (d.trangthai = 'da_chot'
+           -- ca quen chot da qua: hien de quan ly sua cong
+           or (d.trangthai = 'da_dang_ky' and d.ngaylam + d.ca_batdau <= (now() at time zone 'Asia/Ho_Chi_Minh')))
   ), '[]'::jsonb);
 end;
 $function$;
@@ -248,7 +262,11 @@ begin
   end if;
 
   select * into d from public.dangkycalam where madangky = p_madangky for update;
-  if not found or d.trangthai <> 'da_chot' then raise exception 'Khong tim thay ca da chot nay'; end if;
+  -- Ca chua chot nhung da qua (quan ly quen chot) van sua cong duoc, sua xong thi coi nhu da chot
+  if not found or d.trangthai = 'da_huy'
+     or (d.trangthai = 'da_dang_ky' and d.ngaylam + d.ca_batdau > v_bay_gio) then
+    raise exception 'Khong tim thay ca nay, hoac ca chua chot va chua bat dau';
+  end if;
   if d.manhansu = u.manhansu then
     raise exception 'Khong duoc tu sua cong cua minh, hay nho nguoi khac';
   end if;
@@ -263,8 +281,11 @@ begin
     raise exception 'Tuan nay da tra luong, khong sua cong duoc nua';
   end if;
 
-  select * into c from public.calam where maca = d.maca;
+  c.giobatdau := d.ca_batdau; c.gioketthuc := d.ca_ketthuc;  -- gio ca luc xep
   select * into cu from public.chamcong where madangky = d.madangky for update;
+  if cu.machamcong is null and (select luongtheogio from public.nhansu where manhansu = d.manhansu) <= 0 then
+    raise exception 'Nhan vien nay chua co luong gio, hay dat luong truoc khi sua cong';
+  end if;
 
   v_gio := public._gio_trong_ca(p_giovao, p_giora, c.giobatdau, c.gioketthuc);
   if v_gio <= 0 then raise exception 'Gio vao va gio ra phai nam trong khung gio cua ca'; end if;
@@ -277,6 +298,8 @@ begin
   on conflict (madangky) do update
     set giovao = excluded.giovao, giora = excluded.giora,
         sogiolam = excluded.sogiolam, trangthai = excluded.trangthai;
+
+  update public.dangkycalam set trangthai = 'da_chot' where madangky = d.madangky and trangthai = 'da_dang_ky';
 
   insert into public.chamcong_sua
     (madangky, manhansu_sua, giovao_cu, giora_cu, giovao_moi, giora_moi, lydo)
@@ -300,10 +323,9 @@ CREATE OR REPLACE FUNCTION public._chot_muc_luong_cham_cong()
  SET search_path TO 'public', 'extensions'
 AS $function$
 begin
-  select n.luongtheogio, ca.hesoca into new.luonggio_luc_lam, new.hesoca_luc_lam
+  select n.luongtheogio, d.ca_heso into new.luonggio_luc_lam, new.hesoca_luc_lam
   from public.dangkycalam d
   join public.nhansu n on n.manhansu = d.manhansu
-  join public.calam ca on ca.maca = d.maca
   where d.madangky = new.madangky;
   return new;
 end;

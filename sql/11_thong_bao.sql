@@ -214,6 +214,25 @@ begin
       values (r.manhansu, v_loai, v_tieude, v_noidung, t0);
       n := n + 1;
     end loop;
+  elsif p_loai = 'nhac_chot_gap' then
+    -- Toi Chu nhat ma tuan sau chua chot: nhac lan hai
+    v_loai := 'nhac_chot_gap';
+    if not exists (select 1 from public.dangkycalam where ngaylam between t0 and t0 + 6
+                   and trangthai <> 'da_huy') then
+      return 0;
+    end if;
+    for r in
+      select q.manhansu from public.nhansu q
+      where q.vaitro = 'quan_ly' and q.trangthai = 'hoat_dong'
+        and not exists (select 1 from public.thongbao b
+                        where b.manhansu_nhan = q.manhansu and b.loai = v_loai and b.tuan_tu_ngay = t0)
+    loop
+      insert into public.thongbao (manhansu_nhan, loai, tieude, noidung, tuan_tu_ngay)
+      values (r.manhansu, v_loai, 'Lịch tuần ' || tuan || ' chưa chốt',
+              'Ngày mai đã sang tuần mới. Chưa chốt thì nhân viên không chấm công được. '
+              || 'Hãy vào Phân công ca để chốt ngay.', t0);
+      n := n + 1;
+    end loop;
   else
     raise exception 'Loai nhac khong hop le';
   end if;

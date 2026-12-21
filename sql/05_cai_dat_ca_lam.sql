@@ -114,6 +114,10 @@ begin
   u := public._auth_nhansu(p_sdt, p_password);
   if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
   if u.vaitro <> 'admin' then raise exception 'Chi admin moi duoc sua ca lam'; end if;
+  if exists (select 1 from public.calam_dexuat where not da_ap_dung
+             and hieuluc_tu <= date_trunc('week', now() at time zone 'Asia/Ho_Chi_Minh')::date + 7) then
+    raise exception 'De xuat dang cho ap dung tu tuan sau va lich tuan do da dang ky theo de xuat nay, khong thay hay huy duoc nua';
+  end if;
 
   if p_thaydoi is null or jsonb_typeof(p_thaydoi) <> 'array' or jsonb_array_length(p_thaydoi) = 0 then
     raise exception 'Chua co thay doi nao de luu';
@@ -155,6 +159,12 @@ begin
       end if;
     end if;
   end loop;
+
+  -- [V11] Moi ma ca chi xuat hien mot lan
+  if (select count(*) from jsonb_array_elements(p_thaydoi))
+     <> (select count(distinct lower(trim(x->>'maca'))) from jsonb_array_elements(p_thaydoi) x) then
+    raise exception 'Co hai dong trung ma ca, hay doi ma cho ca moi';
+  end if;
 
   -- bo ca SAU KHI AP DUNG thay doi nay (ca con hoat dong, tru nhung ma ca bi
   -- de cap trong bo thay doi, cong them cac dong moi/da sua khong bi xoa)
@@ -204,6 +214,19 @@ begin
          p_hieuluc_tu, u.manhansu
   from jsonb_array_elements(p_thaydoi) x;
 
+  -- Ca moi chua co trong bang calam: tao san (chua hoat dong) de nhan vien dang ky duoc
+  -- cho tuan bat dau ap dung
+  insert into public.calam (maca, giobatdau, gioketthuc, hesoca, hoat_dong)
+  select x.maca, x.giobatdau, x.gioketthuc, x.hesoca, false
+  from public.calam_dexuat x
+  where not x.da_ap_dung and not x.xoa
+    and not exists (select 1 from public.calam c where c.maca = x.maca);
+  -- Bo ca tam tao cho de xuat (chua ap dung, chua ai dang ky) khong con trong de xuat dang cho
+  delete from public.calam c
+  where not c.hoat_dong
+    and not exists (select 1 from public.dangkycalam d where d.maca = c.maca)
+    and not exists (select 1 from public.calam_dexuat x where x.maca = c.maca and (x.da_ap_dung or not x.xoa));
+
   -- bao truoc cho moi nhan vien + quan ly dang hoat dong
   v_tieude := 'Thay đổi ca làm từ thứ Hai ' || to_char(p_hieuluc_tu, 'DD/MM/YYYY');
   v_noidung := 'Quán sẽ đổi giờ/ca làm kể từ thứ Hai ' || to_char(p_hieuluc_tu, 'DD/MM/YYYY') ||
@@ -234,10 +257,19 @@ begin
   u := public._auth_nhansu(p_sdt, p_password);
   if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
   if u.vaitro <> 'admin' then raise exception 'Chi admin moi duoc huy de xuat ca lam'; end if;
+  if exists (select 1 from public.calam_dexuat where not da_ap_dung
+             and hieuluc_tu <= date_trunc('week', now() at time zone 'Asia/Ho_Chi_Minh')::date + 7) then
+    raise exception 'De xuat dang cho ap dung tu tuan sau va lich tuan do da dang ky theo de xuat nay, khong thay hay huy duoc nua';
+  end if;
 
   delete from public.calam_dexuat where not da_ap_dung;
   get diagnostics n = row_count;
   if n = 0 then raise exception 'Khong co de xuat nao dang cho de huy'; end if;
+  -- Bo ca tam tao cho de xuat (chua ap dung, chua ai dang ky) khong con trong de xuat dang cho
+  delete from public.calam c
+  where not c.hoat_dong
+    and not exists (select 1 from public.dangkycalam d where d.maca = c.maca)
+    and not exists (select 1 from public.calam_dexuat x where x.maca = c.maca and (x.da_ap_dung or not x.xoa));
 end;
 $function$;
 
@@ -299,3 +331,49 @@ insert into public.calam select * from jsonb_populate_recordset(null::public.cal
 -- Giờ hoạt động
 insert into public.cauhinh (khoa, giatri) values ('gio_dong_cua', '22:30:00');
 insert into public.cauhinh (khoa, giatri) values ('gio_mo_cua', '06:30:00');
+
+-- Danh sách ca áp dụng cho một ngày, tính cả đề xuất đổi ca đã đến hạn
+CREATE OR REPLACE FUNCTION public._ds_ca_ngay(p_ngay date)
+ RETURNS TABLE(maca character varying, giobatdau time without time zone, gioketthuc time without time zone, hesoca numeric, so_nguoi_toi_thieu integer)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+  -- De xuat dang cho da den ngay hieu luc thi dung gio moi, con lai dung bang calam
+  select x.maca, x.giobatdau, x.gioketthuc, x.hesoca, coalesce(c.so_nguoi_toi_thieu, 1)
+  from public.calam_dexuat x left join public.calam c on c.maca = x.maca
+  where not x.da_ap_dung and x.hieuluc_tu <= p_ngay and not x.xoa
+  union all
+  select c.maca, c.giobatdau, c.gioketthuc, c.hesoca, c.so_nguoi_toi_thieu
+  from public.calam c
+  where c.hoat_dong
+    and not exists (select 1 from public.calam_dexuat x
+                    where not x.da_ap_dung and x.hieuluc_tu <= p_ngay and x.maca = c.maca);
+$function$;
+
+-- Giờ của một ca vào một ngày
+CREATE OR REPLACE FUNCTION public._ca_theo_ngay(p_maca text, p_ngay date)
+ RETURNS TABLE(giobatdau time without time zone, gioketthuc time without time zone, hesoca numeric)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+  select k.giobatdau, k.gioketthuc, k.hesoca from public._ds_ca_ngay(p_ngay) k where k.maca = p_maca;
+$function$;
+
+-- Các ca hiện trên bảng lịch của một tuần
+CREATE OR REPLACE FUNCTION public._ca_cua_tuan(p_t0 date)
+ RETURNS TABLE(maca character varying, giobatdau time without time zone, gioketthuc time without time zone, hesoca numeric, so_nguoi_toi_thieu integer)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+  select * from public._ds_ca_ngay(p_t0)
+  union all
+  -- Ca da ngung dung nhung tuan nay van con nguoi lam
+  select distinct on (d.maca) d.maca, d.ca_batdau, d.ca_ketthuc, d.ca_heso, coalesce(c.so_nguoi_toi_thieu, 1)
+  from public.dangkycalam d left join public.calam c on c.maca = d.maca
+  where d.ngaylam between p_t0 and p_t0 + 6 and d.trangthai <> 'da_huy'
+    and d.maca not in (select k.maca from public._ds_ca_ngay(p_t0) k)
+  order by 1, 2;
+$function$;

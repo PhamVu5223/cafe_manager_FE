@@ -7,7 +7,13 @@
 set search_path = public, extensions;
 set check_function_bodies = off;  -- hàm có thể gọi hàm nằm ở file sau
 
--- ---------- 27 HÀM NỘI BỘ: app không được gọi ----------
+-- ---------- 33 HÀM NỘI BỘ: app không được gọi ----------
+revoke all on function _ds_ca_ngay(date) from public, anon, authenticated;
+revoke all on function _ca_theo_ngay(text,date) from public, anon, authenticated;
+revoke all on function _ca_cua_tuan(date) from public, anon, authenticated;
+revoke all on function _gan_gio_ca() from public, anon, authenticated;
+revoke all on function _kiem_tra_gio_toi_da(integer,date) from public, anon, authenticated;
+revoke all on function _phucap_mac_dinh(integer,date) from public, anon, authenticated;
 revoke all on function _auth_nhansu(text,text) from public, anon, authenticated;
 revoke all on function _auth_nhansu_any(text,text) from public, anon, authenticated;
 revoke all on function _chan_dk_khi_nghi() from public, anon, authenticated;
@@ -190,9 +196,9 @@ revoke all on function ql_cham_cong_ngay(text,text,date) from public, anon, auth
 grant execute on function ql_cham_cong_ngay(text,text,date) to anon;
 grant execute on function ql_cham_cong_ngay(text,text,date) to authenticated;
 
-revoke all on function ql_chot_lich(text,text) from public, anon, authenticated;
-grant execute on function ql_chot_lich(text,text) to anon;
-grant execute on function ql_chot_lich(text,text) to authenticated;
+revoke all on function ql_chot_lich(text,text,integer) from public, anon, authenticated;
+grant execute on function ql_chot_lich(text,text,integer) to anon;
+grant execute on function ql_chot_lich(text,text,integer) to authenticated;
 
 revoke all on function ql_dat_luong(text,text,integer,numeric,numeric) from public, anon, authenticated;
 grant execute on function ql_dat_luong(text,text,integer,numeric,numeric) to anon;
@@ -234,9 +240,9 @@ revoke all on function ql_gui_yeucau_xoa(text,text,integer,text) from public, an
 grant execute on function ql_gui_yeucau_xoa(text,text,integer,text) to anon;
 grant execute on function ql_gui_yeucau_xoa(text,text,integer,text) to authenticated;
 
-revoke all on function ql_lich_tuan_sau(text,text) from public, anon, authenticated;
-grant execute on function ql_lich_tuan_sau(text,text) to anon;
-grant execute on function ql_lich_tuan_sau(text,text) to authenticated;
+revoke all on function ql_lich_tuan_sau(text,text,integer) from public, anon, authenticated;
+grant execute on function ql_lich_tuan_sau(text,text,integer) to anon;
+grant execute on function ql_lich_tuan_sau(text,text,integer) to authenticated;
 
 revoke all on function ql_luu_xoa_ca(text,text,integer[]) from public, anon, authenticated;
 grant execute on function ql_luu_xoa_ca(text,text,integer[]) to anon;

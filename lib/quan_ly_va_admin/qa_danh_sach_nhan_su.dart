@@ -415,6 +415,12 @@ Future<bool> suaLuongNhanVien(
     return (x == null || x < 0) ? 'Số không hợp lệ' : null;
   }
 
+  // Lương giờ bằng 0 thì nhân viên không chấm công, không được xếp ca
+  String? soDuong(String? v) {
+    final x = num.tryParse((v ?? '').trim());
+    return (x == null || x <= 0) ? 'Lương theo giờ phải lớn hơn 0' : null;
+  }
+
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -433,7 +439,7 @@ Future<bool> suaLuongNhanVien(
                     helperText: 'Ca đã chấm công giữ mức lương cũ',
                     helperMaxLines: 2,
                     suffixText: 'đ/giờ'),
-                validator: soKhongAm,
+                validator: soDuong,
               ),
               const SizedBox(height: 12),
               TextFormField(
@@ -441,7 +447,7 @@ Future<bool> suaLuongNhanVien(
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
                     labelText: 'Phụ cấp mặc định mỗi tuần',
-                    helperText: 'Tuần đã lưu ở Bảng lương giữ mức cũ',
+                    helperText: 'Áp dụng từ tuần này. Các tuần trước giữ mức cũ',
                     helperMaxLines: 3,
                     suffixText: 'đ'),
                 validator: soKhongAm,

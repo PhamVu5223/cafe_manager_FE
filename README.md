@@ -29,7 +29,7 @@ App không đọc, ghi bảng trực tiếp. Mọi bảng bật Row Level Securi
 
 ## Chạy thử
 
-Cần Flutter 3.44.0 trở lên.
+Cần Flutter bản stable mới, có Dart 3.13.7 trở lên.
 
 ```
 git clone https://github.com/PhamVu5223/cafe_manager_FE
@@ -50,3 +50,5 @@ Muốn dùng database riêng, làm theo [sql/README.md](sql/README.md) rồi đ�
 | `lib/quan_ly_va_admin` | Danh sách nhân viên, bảng lương, thống kê, gửi thông báo |
 | `lib/admin` | Quản lý nhân sự, cài đặt ca, duyệt yêu cầu |
 | `sql` | Toàn bộ bảng và hàm của database |
+| `test` | Kiểm thử Flutter và kiểm thử SQL |
+| `docs` | Thiết kế hệ thống, ERD, sơ đồ luồng, hồ sơ chấm lại |

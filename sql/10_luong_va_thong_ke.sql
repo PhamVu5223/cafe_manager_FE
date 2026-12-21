@@ -30,14 +30,13 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object(
            'ngaylam', d.ngaylam, 'maca', d.maca,
            'giovao', c.giovao, 'giora', c.giora,
-           'sogiolam', coalesce(c.sogiolam, 0), 'hesoca', coalesce(c.hesoca_luc_lam, ca.hesoca),
-           'tien', coalesce(round(c.sogiolam * coalesce(nullif(c.luonggio_luc_lam, 0), u.luongtheogio)
-                                 * coalesce(c.hesoca_luc_lam, ca.hesoca)), 0),
+           'sogiolam', coalesce(c.sogiolam, 0), 'hesoca', coalesce(c.hesoca_luc_lam, d.ca_heso),
+           'tien', coalesce(round(c.sogiolam * coalesce(c.luonggio_luc_lam, u.luongtheogio)
+                                 * coalesce(c.hesoca_luc_lam, d.ca_heso)), 0),
            'chamcong', c.trangthai, 'co_chamcong', c.machamcong is not null)
-         order by d.ngaylam, ca.giobatdau), '[]'::jsonb)
+         order by d.ngaylam, d.ca_batdau), '[]'::jsonb)
     into v_ca
   from public.dangkycalam d
-  join public.calam ca on ca.maca = d.maca
   left join public.chamcong c on c.madangky = d.madangky
   where d.manhansu = u.manhansu
     and d.ngaylam between t0 and t0 + 6
@@ -143,7 +142,7 @@ begin
     out_arr := out_arr || jsonb_build_object(
       'manhansu', n.manhansu, 'tennhansu', n.tennhansu, 'sdt', n.sdt,
       'trangthai_nhansu', n.trangthai, 'luongtheogio', n.luongtheogio,
-      'phucap_macdinh', n.phucap,
+      'phucap_macdinh', public._phucap_mac_dinh(n.manhansu, t0),
       'gio_dukien', r.gio_dukien, 'so_ca_dukien', r.so_ca_dukien,
       'tien_ca_dukien', r.tien_dukien, 'tong_dukien', r.tong_dukien,
       'gio', r.gio, 'so_ca', r.so_ca, 'so_ngay', r.so_ngay,
@@ -175,8 +174,8 @@ begin
   if t.vaitro <> 'nhan_vien' then
     raise exception 'Chi dieu chinh luong cho nhan vien';
   end if;
-  if p_luongtheogio is null or p_luongtheogio < 0 then
-    raise exception 'Luong theo gio khong hop le';
+  if p_luongtheogio is null or p_luongtheogio <= 0 then
+    raise exception 'Luong theo gio phai lon hon 0';
   end if;
   if p_phucap is null or p_phucap < 0 then
     raise exception 'Phu cap khong hop le';
@@ -186,6 +185,10 @@ begin
      set luongtheogio = p_luongtheogio,
          phucap = p_phucap
    where manhansu = p_manhansu;
+  -- [V3] Phu cap moi ap dung tu tuan nay, tuan cu giu muc cu
+  insert into public.phucap_theo_tuan (manhansu, tu_tuan, phucap)
+  values (p_manhansu, date_trunc('week', now() at time zone 'Asia/Ho_Chi_Minh')::date, p_phucap)
+  on conflict (manhansu, tu_tuan) do update set phucap = excluded.phucap;
 end;
 $function$;
 
@@ -199,7 +202,7 @@ AS $function$
 declare
   u public.nhansu; t public.nhansu; t0 date; cu public.luongtuan;
   v_phucap numeric; v_thuong numeric; v_phat numeric; v_ghichu text; v_trangthai text;
-  r record;
+  r record; n_thieu integer;
   homnay date := (now() at time zone 'Asia/Ho_Chi_Minh')::date;
 begin
   u := public._auth_nhansu(p_sdt, p_password);
@@ -232,6 +235,15 @@ begin
     raise exception 'Tuan nay chua ket thuc, chua danh dau da tra duoc';
   end if;
 
+  -- App luon gui lai muc phu cap dang hien. Bang muc dang hien nghia la quan ly
+  -- khong sua, khi do giu muc goc (khong ghi 0 chi vi nhan vien chua di lam)
+  select * into r from public._tinh_luong_tuan(p_manhansu, t0);
+  if p_phucap = r.phucap then
+    p_phucap := null;
+  elsif p_phucap > 0 and r.so_ca = 0 and t0 + 6 < homnay then
+    raise exception 'Tuan nay nhan vien khong di lam nen khong co phu cap, neu muon cho them hay ghi vao Thuong';
+  end if;
+
   if cu.maluongtuan is not null then
     v_phucap := coalesce(p_phucap, cu.phucap);
     v_thuong := coalesce(p_thuong, cu.thuong);
@@ -241,7 +253,7 @@ begin
                                   when p_da_tra then 'da_tra' else 'chua_tra' end,
                              cu.trangthai);
   else
-    v_phucap := coalesce(p_phucap, t.phucap);
+    v_phucap := p_phucap;  -- null: dung muc mac dinh cua tuan
     v_thuong := coalesce(p_thuong, 0);
     v_phat := coalesce(p_phat, 0);
     v_ghichu := p_ghichu;
@@ -256,7 +268,19 @@ begin
 
   -- Tra luong: luu lai toan bo so lieu cua tuan va ghi nhat ky
   if v_trangthai = 'da_tra' then
+    -- Con ca quen cham ra thi ca do dang tinh 0 dong, tra luong luc nay la tra thieu
+    select count(*) into n_thieu
+    from public.dangkycalam d join public.chamcong c on c.madangky = d.madangky
+    where d.manhansu = p_manhansu and d.ngaylam between t0 and t0 + 6
+      and d.trangthai <> 'da_huy' and c.giovao is not null and c.giora is null;
+    if n_thieu > 0 then
+      raise exception 'Con % ca chua cham cong ra trong tuan nay, hay sua cong truoc khi tra luong', n_thieu;
+    end if;
+
     select * into r from public._tinh_luong_tuan(p_manhansu, t0);
+    if r.tong < 0 then
+      raise exception 'Tong luong dang am (% dong), hay giam tien phat truoc khi tra luong', r.tong;
+    end if;
     update public.luongtuan set chot_luong = to_jsonb(r)
     where manhansu = p_manhansu and tuan_tu_ngay = t0;
     insert into public.luongtuan_nhatky (manhansu, tuan_tu_ngay, hanhdong, manhansu_lam, tong, lydo)
@@ -467,14 +491,13 @@ begin
   select * into n from public.nhansu where manhansu = p_manhansu;
 
   -- LUONG DU KIEN: tinh theo lich lam DA CHOT trong tuan (chotlich).
-  select coalesce(sum(extract(epoch from (ca.gioketthuc - ca.giobatdau)) / 3600.0), 0),
-         coalesce(sum(round(extract(epoch from (ca.gioketthuc - ca.giobatdau)) / 3600.0
-                             * coalesce(nullif(cc.luonggio_luc_lam, 0), n.luongtheogio)
-                             * coalesce(cc.hesoca_luc_lam, ca.hesoca))), 0),
+  select coalesce(sum(extract(epoch from (d.ca_ketthuc - d.ca_batdau)) / 3600.0), 0),
+         coalesce(sum(round(extract(epoch from (d.ca_ketthuc - d.ca_batdau)) / 3600.0
+                             * coalesce(cc.luonggio_luc_lam, n.luongtheogio)
+                             * coalesce(cc.hesoca_luc_lam, d.ca_heso))), 0),
          count(*)
     into gio_dukien, tien_dukien, so_ca_dukien
   from public.dangkycalam d
-  join public.calam ca on ca.maca = d.maca
   left join public.chamcong cc on cc.madangky = d.madangky
   where d.manhansu = p_manhansu
     and d.ngaylam between t0 and t0 + 6
@@ -482,13 +505,12 @@ begin
 
   -- LUONG THUC TE: tinh theo gio cham cong that.
   select coalesce(sum(c.sogiolam), 0),
-         coalesce(sum(round(c.sogiolam * coalesce(nullif(c.luonggio_luc_lam, 0), n.luongtheogio)
-                             * coalesce(c.hesoca_luc_lam, ca.hesoca))), 0),
+         coalesce(sum(round(c.sogiolam * coalesce(c.luonggio_luc_lam, n.luongtheogio)
+                             * coalesce(c.hesoca_luc_lam, d.ca_heso))), 0),
          count(*) filter (where c.sogiolam > 0),
          count(distinct d.ngaylam) filter (where c.sogiolam > 0)
     into gio, tien_ca, so_ca, so_ngay
   from public.dangkycalam d
-  join public.calam ca on ca.maca = d.maca
   join public.chamcong c on c.madangky = d.madangky
   where d.manhansu = p_manhansu
     and d.ngaylam between t0 and t0 + 6
@@ -498,13 +520,18 @@ begin
   where manhansu = p_manhansu and tuan_tu_ngay = t0;
 
   if found then
-    phucap := l.phucap; thuong := l.thuong; phat := l.phat;
+    -- null: quan ly khong sua, dung muc mac dinh cua tuan
+    phucap := coalesce(l.phucap, public._phucap_mac_dinh(p_manhansu, t0)); thuong := l.thuong; phat := l.phat;
     trangthai := l.trangthai; ghichu := l.ghichu;
   else
-    -- Phu cap mac dinh: co di lam thi moi co. Tuan chua het thi tam tinh theo lich da chot
-    phucap := case when so_ca > 0 or (so_ca_dukien > 0 and t0 + 6 >= homnay)
-                   then n.phucap else 0 end;
+    phucap := public._phucap_mac_dinh(p_manhansu, t0);
     thuong := 0; phat := 0; trangthai := null; ghichu := null;
+  end if;
+
+  -- Phu cap (mac dinh hay sua tay): co di lam thi moi co.
+  -- Tuan chua het thi tam tinh theo lich da chot
+  if not (so_ca > 0 or (so_ca_dukien > 0 and t0 + 6 >= homnay)) then
+    phucap := 0;
   end if;
 
   tong_dukien := tien_dukien + phucap + thuong - phat;
@@ -523,4 +550,17 @@ AS $function$
                  where d.manhansu = p_manhansu and d.ngaylam between p_tu and p_den and d.trangthai <> 'da_huy')
       or exists (select 1 from public.luongtuan l
                  where l.manhansu = p_manhansu and l.tuan_tu_ngay between p_tu and p_den - 6);
+$function$;
+
+-- Phụ cấp mặc định áp dụng cho một tuần
+CREATE OR REPLACE FUNCTION public._phucap_mac_dinh(p_manhansu integer, p_t0 date)
+ RETURNS numeric
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+  select coalesce(
+    (select p.phucap from public.phucap_theo_tuan p
+     where p.manhansu = p_manhansu and p.tu_tuan <= p_t0 order by p.tu_tuan desc limit 1),
+    (select n.phucap from public.nhansu n where n.manhansu = p_manhansu));
 $function$;

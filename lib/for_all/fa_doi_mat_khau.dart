@@ -48,11 +48,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
       // Bắt buộc đổi: vừa đăng nhập xong nên dùng luôn phiên đang có.
       if (!widget.forced && !await _xacNhanMatKhauCu()) return;
 
-      await Supabase.instance.client.rpc('tk_doi_matkhau', params: {
-        'p_sdt': AppSession.sdt,
-        'p_password': AppSession.password, // mã phiên, không phải mật khẩu
-        'p_matkhau_moi': _newCtl.text,
-      });
+      await callRpc('tk_doi_matkhau', {'p_matkhau_moi': _newCtl.text});
       // Server đã đăng xuất mọi thiết bị khác; phiên của máy này vẫn dùng tiếp.
       if (!mounted) return;
       ScaffoldMessenger.of(context)

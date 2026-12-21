@@ -35,6 +35,13 @@ String caName(String maca) {
   }
 }
 
+/// Tên vai trò hiển thị: 'quan_ly' -> 'Quản lý'.
+String tenVaiTro(String? r) => switch (r) {
+      'admin' => 'Admin',
+      'quan_ly' => 'Quản lý',
+      _ => 'Nhân viên',
+    };
+
 /// '06:00:00' -> '06:00'
 String hm(dynamic t) {
   final s = '$t';

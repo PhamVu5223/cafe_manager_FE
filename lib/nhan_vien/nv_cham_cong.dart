@@ -8,7 +8,6 @@
 //             ql_cham_cong_ngay, ql_sua_cham_cong, ql_ds_quen_cham_ra
 //             (xem sql/09_cham_cong_va_sua_cong.sql).
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../for_all/fa_app_session.dart';
 import '../for_all/fa_app_style.dart';
@@ -81,10 +80,7 @@ class _ChamCongPageState extends State<ChamCongPage> {
       _error = null;
     });
     try {
-      final res = await Supabase.instance.client.rpc('nv_ca_hom_nay', params: {
-        'p_sdt': AppSession.sdt,
-        'p_password': AppSession.password,
-      });
+      final res = await callRpc('nv_ca_hom_nay');
       final ds =
       (res as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
       if (!mounted) return;
@@ -99,11 +95,7 @@ class _ChamCongPageState extends State<ChamCongPage> {
   Future<void> _chamCong(int madangky, String fn) async {
     setState(() => _dangXuLy = madangky);
     try {
-      await Supabase.instance.client.rpc(fn, params: {
-        'p_sdt': AppSession.sdt,
-        'p_password': AppSession.password,
-        'p_madangky': madangky,
-      });
+      await callRpc(fn, {'p_madangky': madangky});
       await _load();
     } catch (e) {
       if (mounted) {
@@ -279,11 +271,7 @@ class _QlChamCongPageState extends State<QlChamCongPage> {
       _error = null;
     });
     try {
-      final res = await Supabase.instance.client.rpc('ql_cham_cong_ngay', params: {
-        'p_sdt': AppSession.sdt,
-        'p_password': AppSession.password,
-        'p_ngay': _ngayIso,
-      });
+      final res = await callRpc('ql_cham_cong_ngay', {'p_ngay': _ngayIso});
       final ds =
       (res as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
       final quen = asList(await callRpc('ql_ds_quen_cham_ra'));

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../for_all/fa_app_style.dart';
 import '../for_all/fa_app_session.dart';
+import '../for_all/fa_widget_nghiphep_passca.dart';
 
 class SendNotificationPage extends StatefulWidget {
   const SendNotificationPage({super.key});
@@ -36,27 +36,13 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
     super.dispose();
   }
 
-  String _roleName(String? r) {
-    switch (r) {
-      case 'admin':
-        return 'Admin';
-      case 'quan_ly':
-        return 'Quản lý';
-      default:
-        return 'Nhân viên';
-    }
-  }
-
   Future<void> _load() async {
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final res = await Supabase.instance.client.rpc(
-        'tb_ds_nguoi_nhan',
-        params: {'p_sdt': AppSession.sdt, 'p_password': AppSession.password},
-      );
+      final res = await callRpc('tb_ds_nguoi_nhan');
       final list = (res as List)
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
@@ -108,9 +94,7 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
 
     setState(() => _sending = true);
     try {
-      final res = await Supabase.instance.client.rpc('tb_gui', params: {
-        'p_sdt': AppSession.sdt,
-        'p_password': AppSession.password,
+      final res = await callRpc('tb_gui', {
         'p_tieude': _titleCtl.text.trim(),
         'p_noidung': _bodyCtl.text.trim(),
         'p_nguoinhan': _selected.toList(),
@@ -358,7 +342,7 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                                 fontWeight: FontWeight.w600,
                                 color: AppStyle.ink)),
                         subtitle: Text(
-                            '${n['sdt']} · ${_roleName(n['vaitro'] as String?)}',
+                            '${n['sdt']} · ${tenVaiTro(n['vaitro'] as String?)}',
                             style: const TextStyle(
                                 fontSize: 12, color: AppStyle.soft)),
                       ),

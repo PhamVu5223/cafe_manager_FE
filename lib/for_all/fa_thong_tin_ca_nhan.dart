@@ -12,6 +12,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'fa_app_style.dart';
 import 'fa_app_session.dart';
 import 'fa_doi_mat_khau.dart';
+import 'fa_widget_nghiphep_passca.dart';
 
 /// Thông tin cá nhân (mọi vai trò): xem, sửa họ tên / giới tính, đổi mật khẩu.
 /// Sửa xong thì cập nhật luôn vào map [user] của phiên đăng nhập.
@@ -25,17 +26,6 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage> {
   Map<String, dynamic> get _u => widget.user;
-
-  String _roleName(String? r) {
-    switch (r) {
-      case 'admin':
-        return 'Admin';
-      case 'quan_ly':
-        return 'Quản lý';
-      default:
-        return 'Nhân viên';
-    }
-  }
 
   String _date(dynamic v) => v == null ? '-' : ngayVN('$v');
 
@@ -68,9 +58,7 @@ class _ProfilePageState extends State<ProfilePage> {
     if (r == null) return;
 
     try {
-      final res = await Supabase.instance.client.rpc('tk_sua_thongtin', params: {
-        'p_sdt': AppSession.sdt,
-        'p_password': AppSession.password,
+      final res = await callRpc('tk_sua_thongtin', {
         'p_ten': r['ten'],
         'p_gioitinh': r['gioitinh'],
       });
@@ -161,7 +149,7 @@ class _ProfilePageState extends State<ProfilePage> {
                               color: Colors.white24,
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: Text(_roleName(role),
+                            child: Text(tenVaiTro(role),
                                 style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
@@ -427,12 +415,8 @@ class _EmailDialogState extends State<_EmailDialog> {
       _error = null;
     });
     try {
-      final r = Map<String, dynamic>.from(await Supabase.instance.client
-          .rpc('tk_gui_ma_email', params: {
-        'p_sdt': AppSession.sdt,
-        'p_password': AppSession.password,
-        'p_email': email,
-      }) as Map);
+      final r = Map<String, dynamic>.from(
+          await callRpc('tk_gui_ma_email', {'p_email': email}) as Map);
       if (!mounted) return;
       _emailChe = '${r['email_che']}';
       setState(() => _codeStep = true);
@@ -456,12 +440,8 @@ class _EmailDialogState extends State<_EmailDialog> {
       _error = null;
     });
     try {
-      final r = Map<String, dynamic>.from(await Supabase.instance.client
-          .rpc('tk_xacnhan_email', params: {
-        'p_sdt': AppSession.sdt,
-        'p_password': AppSession.password,
-        'p_ma': code,
-      }) as Map);
+      final r = Map<String, dynamic>.from(
+          await callRpc('tk_xacnhan_email', {'p_ma': code}) as Map);
       if (!mounted) return;
       if (r['ok'] == true) {
         Navigator.pop(context, Map<String, dynamic>.from(r['user'] as Map));

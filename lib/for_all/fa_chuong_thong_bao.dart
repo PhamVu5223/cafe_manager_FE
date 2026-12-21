@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'fa_app_session.dart';
 import 'fa_bang_thong_bao.dart';
+import 'fa_widget_nghiphep_passca.dart';
 class NotificationBell extends StatefulWidget {
   const NotificationBell({super.key});
 
@@ -43,10 +43,7 @@ class _NotificationBellState extends State<NotificationBell>
   Future<void> _refresh() async {
     if (AppSession.sdt.isEmpty) return; // tài khoản "Xem thử" không có phiên
     try {
-      final res = await Supabase.instance.client.rpc(
-        'tb_dem_chua_doc',
-        params: {'p_sdt': AppSession.sdt, 'p_password': AppSession.password},
-      );
+      final res = await callRpc('tb_dem_chua_doc');
       final n = (res as num?)?.toInt() ?? 0;
       if (mounted && n != _count) setState(() => _count = n);
     } catch (_) {

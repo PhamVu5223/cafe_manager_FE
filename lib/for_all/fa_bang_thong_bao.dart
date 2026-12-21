@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../admin/ad_yeu_cau_xoa.dart';
 import '../admin/ad_yeu_cau_doi_mat_khau.dart';
@@ -12,6 +11,7 @@ import '../quan_ly/ql_duyet_nghiphep.dart';
 import '../quan_ly/ql_chot_ca_lam.dart';
 import '../nhan_vien/nv_dang_ky_lich_lam.dart';
 import '../nhan_vien/nv_lich_lam.dart';
+import 'fa_widget_nghiphep_passca.dart';
 
 /// Mở hộp thông báo nhỏ ngay dưới chuông (góc trên bên phải).
 /// Bấm ra ngoài hộp để đóng.
@@ -135,10 +135,7 @@ class _NotificationPanelState extends State<_NotificationPanel> {
       _error = null;
     });
     try {
-      final res = await Supabase.instance.client.rpc(
-        'tb_ds',
-        params: {'p_sdt': AppSession.sdt, 'p_password': AppSession.password},
-      );
+      final res = await callRpc('tb_ds');
       final list = (res as List)
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
@@ -155,11 +152,7 @@ class _NotificationPanelState extends State<_NotificationPanel> {
     if (n['dadoc'] == true) return;
     setState(() => n['dadoc'] = true);
     try {
-      await Supabase.instance.client.rpc('tb_danh_dau_doc', params: {
-        'p_sdt': AppSession.sdt,
-        'p_password': AppSession.password,
-        'p_ma': n['mathongbao'],
-      });
+      await callRpc('tb_danh_dau_doc', {'p_ma': n['mathongbao']});
     } catch (_) {
       if (mounted) setState(() => n['dadoc'] = false);
     }
@@ -167,10 +160,7 @@ class _NotificationPanelState extends State<_NotificationPanel> {
 
   Future<void> _markAllRead() async {
     try {
-      await Supabase.instance.client.rpc('tb_danh_dau_doc', params: {
-        'p_sdt': AppSession.sdt,
-        'p_password': AppSession.password,
-      });
+      await callRpc('tb_danh_dau_doc');
       if (!mounted) return;
       setState(() {
         for (final n in _all) {

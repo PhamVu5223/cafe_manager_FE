@@ -1,6 +1,5 @@
 
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../for_all/fa_app_style.dart';
 import '../for_all/fa_app_session.dart';
@@ -31,27 +30,13 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
     _load();
   }
 
-  String _roleName(String? r) {
-    switch (r) {
-      case 'admin':
-        return 'Admin';
-      case 'quan_ly':
-        return 'Quản lý';
-      default:
-        return 'Nhân viên';
-    }
-  }
-
   Future<void> _load() async {
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final res = await Supabase.instance.client.rpc(
-        'ql_ds_nhansu',
-        params: {'p_sdt': AppSession.sdt, 'p_password': AppSession.password},
-      );
+      final res = await callRpc('ql_ds_nhansu');
       final list = (res as List)
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
@@ -67,11 +52,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
   /// Gọi một hàm admin, báo kết quả rồi tải lại danh sách.
   Future<bool> _call(String fn, Map<String, dynamic> params, String ok) async {
     try {
-      await Supabase.instance.client.rpc(fn, params: {
-        'p_sdt': AppSession.sdt,
-        'p_password': AppSession.password,
-        ...params,
-      });
+      await callRpc(fn, params);
       if (!mounted) return true;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok)));
       await _load();
@@ -107,7 +88,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
                     color: AppStyle.primary,
                   ),
                   const SizedBox(width: 10),
-                  Text(_roleName(r)),
+                  Text(tenVaiTro(r)),
                 ],
               ),
             ),
@@ -128,7 +109,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
     await _call(
       'ad_doi_vaitro',
       {'p_manhansu': n['manhansu'], 'p_vaitro': picked},
-      'Đã đổi vai trò hệ thống thành ${_roleName(picked)}',
+      'Đã đổi vai trò hệ thống thành ${tenVaiTro(picked)}',
     );
   }
 
@@ -323,7 +304,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
                       color: AppStyle.primary)),
               const SizedBox(height: 8),
               row('Mã nhân sự', '${n['manhansu']}'),
-              row('Vai trò hệ thống', _roleName(n['vaitro'] as String?)),
+              row('Vai trò hệ thống', tenVaiTro(n['vaitro'] as String?)),
               row('Giới tính', '${n['gioitinh'] ?? '-'}'),
               row('Số điện thoại', '${n['sdt']}'),
               if (n['vaitro'] != 'admin') ...[
@@ -479,7 +460,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
                                   color: AppStyle.ink)),
                           const SizedBox(height: 2),
                           Text(
-                              '${n['sdt']} · ${_roleName(role)}${off ? ' · Vô hiệu' : ''}'
+                              '${n['sdt']} · ${tenVaiTro(role)}${off ? ' · Vô hiệu' : ''}'
                                   '${(!off && hen != null) ? '\nLàm đến hết ${ngayVN('$hen')}, sau đó vô hiệu' : ''}',
                               style: TextStyle(
                                   color: (off || hen != null)

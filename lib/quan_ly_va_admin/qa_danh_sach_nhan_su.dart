@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../for_all/fa_app_style.dart';
 import '../for_all/fa_app_session.dart';
@@ -35,10 +34,7 @@ class _StaffListPageState extends State<StaffListPage> {
       _error = null;
     });
     try {
-      final res = await Supabase.instance.client.rpc(
-        'ql_ds_nhansu',
-        params: {'p_sdt': AppSession.sdt, 'p_password': AppSession.password},
-      );
+      final res = await callRpc('ql_ds_nhansu');
       final list = (res as List)
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
@@ -48,17 +44,6 @@ class _StaffListPageState extends State<StaffListPage> {
       if (mounted) setState(() => _error = errText(e));
     } finally {
       if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  String _roleName(String? r) {
-    switch (r) {
-      case 'admin':
-        return 'Admin';
-      case 'quan_ly':
-        return 'Quản lý';
-      default:
-        return 'Nhân viên';
     }
   }
 
@@ -114,9 +99,7 @@ class _StaffListPageState extends State<StaffListPage> {
     ctl.dispose();
     if (reason == null || !mounted) return;
     try {
-      await Supabase.instance.client.rpc('ql_gui_yeucau_xoa', params: {
-        'p_sdt': AppSession.sdt,
-        'p_password': AppSession.password,
+      await callRpc('ql_gui_yeucau_xoa', {
         'p_manhansu': n['manhansu'],
         'p_lydo': reason,
       });
@@ -177,7 +160,7 @@ class _StaffListPageState extends State<StaffListPage> {
                       color: AppStyle.primary)),
               const SizedBox(height: 8),
               row('Mã nhân sự', '${n['manhansu']}'),
-              row('Vai trò', _roleName(n['vaitro'] as String?)),
+              row('Vai trò', tenVaiTro(n['vaitro'] as String?)),
               row('Giới tính', '${n['gioitinh'] ?? '-'}'),
               row('Số điện thoại', '${n['sdt']}'),
               if (n['vaitro'] != 'admin') ...[
@@ -378,7 +361,7 @@ class _StaffListPageState extends State<StaffListPage> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        _roleName(n['vaitro'] as String?),
+                        tenVaiTro(n['vaitro'] as String?),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,

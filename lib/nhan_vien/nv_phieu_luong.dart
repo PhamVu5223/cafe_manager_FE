@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../for_all/fa_app_style.dart';
 import '../for_all/fa_app_session.dart';
+import '../for_all/fa_widget_nghiphep_passca.dart';
 
 
 class PayslipPage extends StatefulWidget {
@@ -53,22 +53,6 @@ class _PayslipPageState extends State<PayslipPage> {
 
   String _money(num v) => '${vnd(v)} đ';
 
-  String _caName(String maca) {
-    switch (maca) {
-      case 'ca_sang':
-        return 'Ca sáng';
-      case 'ca_chieu':
-        return 'Ca chiều';
-      case 'ca_trua':
-        return 'Ca trưa';
-      case 'ca_toi':
-        return 'Ca tối';
-      default:
-        final t = maca.replaceAll('_', ' ').trim();
-        return t.isEmpty ? maca : t[0].toUpperCase() + t.substring(1);
-    }
-  }
-
   String _hm(dynamic t) {
     if (t == null) return '--:--';
     final s = '$t';
@@ -83,13 +67,9 @@ class _PayslipPageState extends State<PayslipPage> {
       _error = null;
     });
     try {
-      final res = await Supabase.instance.client.rpc(
+      final res = await callRpc(
         _monthly ? 'nv_luong_thang' : 'nv_luong_tuan',
-        params: {
-          'p_sdt': AppSession.sdt,
-          'p_password': AppSession.password,
-          if (_monthly) 'p_thang': _thang else 'p_tuan': _tuan,
-        },
+        {if (_monthly) 'p_thang': _thang else 'p_tuan': _tuan},
       );
       if (!mounted || id != _reqId) return;
       final m = Map<String, dynamic>.from(res as Map);
@@ -560,7 +540,7 @@ class _PayslipPageState extends State<PayslipPage> {
                         fontWeight: FontWeight.w600, color: AppStyle.ink)),
                 const SizedBox(height: 2),
                 Text(
-                  '${_caName('${c['maca']}')} · ${_hm(c['giovao'])}–${_hm(c['giora'])}'
+                  '${caName('${c['maca']}')} · ${_hm(c['giovao'])}–${_hm(c['giora'])}'
                       '${he != 1 ? ' · hệ số x${_h(he)}' : ''}',
                   style: const TextStyle(fontSize: 12, color: AppStyle.soft),
                 ),
@@ -608,7 +588,7 @@ class _PayslipPageState extends State<PayslipPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${_dm(d)} · ${_caName('${p['maca']}')}',
+                  '${_dm(d)} · ${caName('${p['maca']}')}',
                   style: const TextStyle(
                       fontWeight: FontWeight.w600, color: AppStyle.ink),
                 ),

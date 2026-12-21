@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../for_all/fa_app_style.dart';
 import '../for_all/fa_app_session.dart';
+import '../for_all/fa_widget_nghiphep_passca.dart';
 
 class AdminPasswordRequestsPage extends StatefulWidget {
   const AdminPasswordRequestsPage({super.key});
@@ -34,27 +34,13 @@ class _AdminPasswordRequestsPageState extends State<AdminPasswordRequestsPage> {
     return '${_two(d.day)}/${_two(d.month)} ${_two(d.hour)}:${_two(d.minute)}';
   }
 
-  String _roleName(String? r) {
-    switch (r) {
-      case 'admin':
-        return 'Admin';
-      case 'quan_ly':
-        return 'Quản lý';
-      default:
-        return 'Nhân viên';
-    }
-  }
-
   Future<void> _load() async {
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final res = await Supabase.instance.client.rpc(
-        'ad_ds_yeucau_matkhau',
-        params: {'p_sdt': AppSession.sdt, 'p_password': AppSession.password},
-      );
+      final res = await callRpc('ad_ds_yeucau_matkhau');
       final list = (res as List)
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
@@ -69,9 +55,7 @@ class _AdminPasswordRequestsPageState extends State<AdminPasswordRequestsPage> {
 
   Future<bool> _process(Map<String, dynamic> y, {required bool reject}) async {
     try {
-      await Supabase.instance.client.rpc('ad_xuly_yeucau_matkhau', params: {
-        'p_sdt': AppSession.sdt,
-        'p_password': AppSession.password,
+      await callRpc('ad_xuly_yeucau_matkhau', {
         'p_mayeucau': y['mayeucau'],
         'p_tuchoi': reject,
       });
@@ -284,7 +268,7 @@ class _AdminPasswordRequestsPageState extends State<AdminPasswordRequestsPage> {
           ),
           const SizedBox(height: 2),
           Text(
-              '${y['sdt']} · ${_roleName(y['vaitro'] as String?)} · ${_when(y['ngaygui'])}',
+              '${y['sdt']} · ${tenVaiTro(y['vaitro'] as String?)} · ${_when(y['ngaygui'])}',
               style: const TextStyle(fontSize: 12, color: AppStyle.soft)),
           if (ghichu.isNotEmpty) ...[
             const SizedBox(height: 8),

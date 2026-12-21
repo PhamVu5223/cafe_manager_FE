@@ -298,4 +298,4 @@ insert into public.calam select * from jsonb_populate_recordset(null::public.cal
 
 -- Giờ hoạt động
 insert into public.cauhinh (khoa, giatri) values ('gio_dong_cua', '22:30:00');
-insert into public.cauhinh (khoa, giatri) values ('gio_mo_cua', '05:30:00');
+insert into public.cauhinh (khoa, giatri) values ('gio_mo_cua', '06:30:00');

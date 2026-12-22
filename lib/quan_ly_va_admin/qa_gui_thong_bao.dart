@@ -201,8 +201,7 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
         ? _people
         : _people
         .where((n) =>
-    '${n['tennhansu']}'.toLowerCase().contains(q) ||
-        '${n['sdt']}'.contains(q))
+    '${n['tennhansu']}'.toLowerCase().contains(q))
         .toList();
 
     return Center(
@@ -303,7 +302,7 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                   TextField(
                     onChanged: (v) => setState(() => _q = v),
                     decoration: InputDecoration(
-                      hintText: 'Tìm theo tên hoặc số điện thoại',
+                      hintText: 'Tìm theo tên',
                       prefixIcon:
                       const Icon(Icons.search, color: AppStyle.soft),
                       isDense: true,
@@ -342,7 +341,7 @@ class _SendNotificationPageState extends State<SendNotificationPage> {
                                 fontWeight: FontWeight.w600,
                                 color: AppStyle.ink)),
                         subtitle: Text(
-                            '${n['sdt']} · ${tenVaiTro(n['vaitro'] as String?)}',
+                            tenVaiTro(n['vaitro'] as String?),
                             style: const TextStyle(
                                 fontSize: 12, color: AppStyle.soft)),
                       ),

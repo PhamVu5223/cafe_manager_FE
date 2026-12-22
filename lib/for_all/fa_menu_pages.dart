@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../admin/ad_accounts_page.dart';
 import '../admin/ad_yeu_cau_xoa.dart';
 import '../admin/ad_yeu_cau_doi_mat_khau.dart';
 import '../admin/ad_cai_dat_ca_lam.dart';
@@ -327,7 +326,7 @@ class ManagerMenu extends StatelessWidget {
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
-                builder: (_) => const StaffListPage(canRequestDelete: true)),
+                builder: (_) => const StaffListPage()),
           ),
         ),
         MenuItem(
@@ -393,7 +392,7 @@ class AdminMenu extends StatelessWidget {
           'Quản lý nhân sự',
           onTap: () => Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => const AdminAccountsPage()),
+            MaterialPageRoute(builder: (_) => const StaffListPage(laAdmin: true)),
           ),
         ),
         MenuItem(

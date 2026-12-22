@@ -43,7 +43,7 @@ declare
   u public.nhansu;
   homnay date := (now() at time zone 'Asia/Ho_Chi_Minh')::date;
   t0 date := date_trunc('week', (now() at time zone 'Asia/Ho_Chi_Minh'))::date + 7;
-  v_id bigint; n_ngay int; q record; v_tieude text;
+  v_id bigint; n_ngay int; q record; v_tieude text; v_tuan_chot date;
 begin
   u := public._auth_nhansu(p_sdt, p_password);
   if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
@@ -56,10 +56,16 @@ begin
   if n_ngay < 3 then raise exception 'Nghi phep phai tu 3 ngay lien tiep tro len'; end if;
   if n_ngay > 30 then raise exception 'Moi don nghi phep toi da 30 ngay'; end if;
 
-  if p_tungay <= t0 + 6 and p_denngay >= t0 then
-    raise exception 'Khong xin nghi phep trong tuan sau (% - %). Neu can doi ca tuan sau, hay dung Pass ca',
-      to_char(t0, 'DD/MM'), to_char(t0 + 6, 'DD/MM');
-  end if;
+    -- Chi xin nghi cho nhung tuan quan ly CHUA chot lich
+    select c.tuan_tu_ngay into v_tuan_chot
+    from public.chotlich c
+    where c.tuan_tu_ngay between date_trunc('week', p_tungay)::date
+                             and date_trunc('week', p_denngay)::date
+    order by c.tuan_tu_ngay limit 1;
+    if v_tuan_chot is not null then
+      raise exception 'Lich tuan % - % da chot, khong xin nghi duoc. Hay dung Pass ca hoac bao quan ly',
+        to_char(v_tuan_chot, 'DD/MM'), to_char(v_tuan_chot + 6, 'DD/MM');
+    end if;
 
   if length(trim(coalesce(p_lydo, ''))) < 5 then
     raise exception 'Ly do qua ngan (it nhat 5 ky tu)';

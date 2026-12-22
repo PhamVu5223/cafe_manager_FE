@@ -210,8 +210,8 @@ class _LeaveTabState extends State<_LeaveTab> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         children: [
-          InfoBanner('Nghỉ phép phải từ 3 ngày liên tiếp trở lên và không nằm '
-              'trong tuần sau (${_tuanSauTu.isEmpty ? '' : '${dm(_tuanSauTu)} - ${dm(_tuanSauDen)}'}). '
+          InfoBanner('Nghỉ phép phải từ 3 ngày liên tiếp trở lên và chỉ xin được '
+              'cho tuần chưa chốt lịch. Tuần đã chốt thì dùng Pass ca. '
               'Quản lý sẽ duyệt đơn của bạn.'),
           const SizedBox(height: 12),
           FilledButton.icon(

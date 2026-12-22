@@ -130,17 +130,12 @@ begin
     return jsonb_build_object('kieu', 'email', 'email_che', public._che_email(n.email));
   end if;
 
-  -- Tai khoan admin ma chua co email: KHONG co ai xu ly duoc yeu cau
-  -- (he thong chi co 1 admin duy nhat) - bao that, khong gia vo da gui.
-  if found and n.vaitro = 'admin' then
-    raise exception 'Tai khoan admin chua khai bao email nen khong the tu khoi phuc mat khau qua day. '
-      'He thong chi co 1 tai khoan admin nen khong co ai xu ly yeu cau nay giup ban. '
-      'Hay nho nguoi dang quan tri du an Supabase dat lai mat khau truc tiep trong CSDL, '
-      'hoac neu van con dang nhap duoc o thiet bi khac, vao "Thong tin ca nhan" de khai bao email ngay.';
+  -- [18] So khong ton tai, admin chua co email, tai khoan vo hieu: deu tra ve
+  -- cung mot ket qua, de khong ai do ra duoc so nao la cua admin.
+  -- Nhan vien/quan ly chua co email thi gui yeu cau cho admin.
+  if found and n.vaitro in ('nhan_vien', 'quan_ly') then
+    perform public.gui_yeucau_quen_matkhau(p_sdt, p_ghichu);
   end if;
-
-  -- Nhan vien/quan ly chua co email: dung luong cu, gui yeu cau cho admin.
-  perform public.gui_yeucau_quen_matkhau(p_sdt, p_ghichu);
   return jsonb_build_object('kieu', 'admin');
 end;
 $function$;

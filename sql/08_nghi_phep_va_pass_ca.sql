@@ -122,7 +122,7 @@ begin
   if u.vaitro not in ('quan_ly', 'admin') then raise exception 'Chi quan ly moi duoc xem'; end if;
   return coalesce((
     select jsonb_agg(jsonb_build_object(
-      'manghiphep', x.manghiphep, 'manhansu', n.manhansu, 'ten', n.tennhansu, 'sdt', n.sdt,
+      'manghiphep', x.manghiphep, 'manhansu', n.manhansu, 'ten', n.tennhansu,
       'tungay', x.tungay, 'denngay', x.denngay, 'songay', x.denngay - x.tungay + 1,
       'lydo', x.lydo, 'trangthai', x.trangthai, 'ngaygui', x.ngaygui,
       'ngayxuly', x.ngayxuly, 'nguoi_xuly', m.tennhansu, 'ghichu_xuly', x.ghichu_xuly)
@@ -407,6 +407,8 @@ begin
   end if;
 
   if u.vaitro <> 'nhan_vien' then raise exception 'Chi nhan vien moi nhan ca duoc'; end if;
+  -- [18] Khoa dong nhan su cua nguoi nhan truoc khi kiem tra trung gio
+  perform 1 from public.nhansu where manhansu = u.manhansu for update;
   if u.luongtheogio <= 0 then raise exception 'Ban chua co luong gio, hay bao quan ly truoc khi nhan ca'; end if;
   if public._dang_nghi(u.manhansu, d.ngaylam) then
     raise exception 'Ban dang nghi phep vao ngay nay, khong nhan ca duoc';

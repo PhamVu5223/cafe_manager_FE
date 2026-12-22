@@ -94,6 +94,7 @@ class _NotificationPanelState extends State<_NotificationPanel> {
       case 'yeu_cau_sua_lich':
         return const ShiftAssignPage();
     // đến hạn chốt lịch (tự động, tối thứ Năm) -> quản lý vào thẳng trang chốt
+      case 'nhac_chot_gap': // nhắc lần hai tối Chủ nhật
       case 'nhac_chot_lich':
         return const ShiftAssignPage();
     // nhắc đăng ký lịch (thứ Hai / thứ Tư) -> trang đăng ký của nhân viên
@@ -103,6 +104,9 @@ class _NotificationPanelState extends State<_NotificationPanel> {
       case 'chot_lich':
       case 'phan_cong_ca':
         return SchedulePage(tuanBanDau: _guiTrongTuanNay(n) ? 1 : 0);
+    // admin đổi giờ ca làm -> xem lịch làm việc
+      case 'ca_lam_thay_doi':
+        return const SchedulePage();
     // có người nhờ pass ca -> nhân viên vào thẳng tab Pass ca để nhận / từ chối
       case 'pass_ca':
         return const LeaveShiftPage(initialTab: 1);

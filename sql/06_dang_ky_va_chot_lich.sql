@@ -110,6 +110,8 @@ begin
   u := public._auth_nhansu(p_sdt, p_password);
   if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
   if u.vaitro <> 'nhan_vien' then raise exception 'Chi nhan vien moi dang ky ca'; end if;
+  -- [18] Khoa dong nhan su: moi thao tac xep ca cho nguoi nay chay lan luot
+  perform 1 from public.nhansu where manhansu = u.manhansu for update;
   if p_ca is null or jsonb_typeof(p_ca) <> 'array' then
     raise exception 'Du lieu lich khong hop le';
   end if;
@@ -331,7 +333,8 @@ begin
   if p_ngaylam + v_bd <= bay_gio then
     raise exception 'Ca nay da bat dau, khong xep them nguoi duoc. Neu ho da lam, hay sua cong';
   end if;
-  select * into v from public.nhansu where manhansu = p_manhansu;
+  -- [18] for update: hai nguoi cung xep ca cho mot nhan vien thi chay lan luot
+  select * into v from public.nhansu where manhansu = p_manhansu for update;
   if v.vaitro = 'quan_ly' then raise exception 'Chi xep ca cho nhan vien, quan ly khong di ca'; end if;
   if v.manhansu is null or v.vaitro <> 'nhan_vien' or v.trangthai <> 'hoat_dong' then
     raise exception 'Nhan su khong hop le';

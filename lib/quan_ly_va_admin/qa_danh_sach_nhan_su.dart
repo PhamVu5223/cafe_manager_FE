@@ -351,6 +351,23 @@ class _StaffListPageState extends State<StaffListPage> {
   // CHI TIẾT 1 NHÂN SỰ (số điện thoại chỉ hiện ở đây)
   // =====================================================================
 
+  // Quản lý không nhận số điện thoại trong danh sách (chỉ admin nhận).
+  // Bấm vào một người thì mới hỏi server số của đúng người đó.
+  Future<void> _openDetail(Map<String, dynamic> n) async {
+    var chiTiet = n;
+    if (n['sdt'] == null) {
+      try {
+        final sdt =
+            await callRpc('ql_sdt_nhansu', {'p_manhansu': n['manhansu']});
+        chiTiet = {...n, 'sdt': sdt ?? '-'};
+      } catch (_) {
+        chiTiet = {...n, 'sdt': '-'};
+      }
+      if (!mounted) return;
+    }
+    _showDetail(chiTiet);
+  }
+
   void _showDetail(Map<String, dynamic> n) {
     Widget row(String k, String v) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -461,7 +478,7 @@ class _StaffListPageState extends State<StaffListPage> {
         : _all
         .where((n) =>
     '${n['tennhansu']}'.toLowerCase().contains(q) ||
-        '${n['sdt']}'.contains(q))
+        '${n['sdt'] ?? ''}'.contains(q))
         .toList();
 
     return Scaffold(
@@ -494,7 +511,9 @@ class _StaffListPageState extends State<StaffListPage> {
             child: TextField(
               onChanged: (v) => setState(() => _q = v),
               decoration: InputDecoration(
-                hintText: 'Tìm theo tên hoặc số điện thoại',
+                hintText: _admin
+                    ? 'Tìm theo tên hoặc số điện thoại'
+                    : 'Tìm theo tên',
                 prefixIcon: const Icon(Icons.search, color: AppStyle.soft),
                 filled: true,
                 fillColor: Colors.white,
@@ -577,7 +596,7 @@ class _StaffListPageState extends State<StaffListPage> {
       borderRadius: BorderRadius.circular(AppStyle.radius),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppStyle.radius),
-        onTap: () => _showDetail(n),
+        onTap: () => _openDetail(n),
         child: Padding(
           padding: EdgeInsets.fromLTRB(12, 10, _admin ? 4 : 12, 10),
           child: Row(

@@ -88,6 +88,11 @@ begin
   -- Quan ly da chot tuan sau thi khong chen them ca nhap nua
   if exists (select 1 from public.chotlich where tuan_tu_ngay = t0) then return 0; end if;
 
+  -- [18] Khoa dong nhan su cua moi nhan vien dang lam trong luc tu xep,
+  -- de quan ly hay nhan vien khong xep chen cung luc gay trung gio.
+  perform 1 from public.nhansu where vaitro = 'nhan_vien' and trangthai = 'hoat_dong'
+  order by manhansu for update;
+
   select coalesce((select nullif(giatri, '')::numeric from public.cauhinh where khoa = 'xeplich_gio_toi_da_ngay'), 10),
          coalesce((select nullif(giatri, '')::numeric from public.cauhinh where khoa = 'xeplich_gio_toi_da_tuan'), 48)
     into v_max_ngay, v_max_tuan;

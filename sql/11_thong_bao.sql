@@ -85,7 +85,7 @@ begin
   return coalesce((
     select jsonb_agg(jsonb_build_object(
              'manhansu', n.manhansu, 'tennhansu', n.tennhansu,
-             'vaitro', n.vaitro, 'sdt', n.sdt)
+             'vaitro', n.vaitro)
            order by (n.vaitro = 'admin') desc, (n.vaitro = 'quan_ly') desc, n.tennhansu)
     from public.nhansu n
     where n.manhansu <> u.manhansu and n.trangthai = 'hoat_dong'

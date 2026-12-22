@@ -20,12 +20,35 @@ begin
   if u.vaitro not in ('quan_ly', 'admin') then
     raise exception 'Chi quan ly hoac admin moi duoc xem';
   end if;
+  -- [18] Chi admin nhan so dien thoai trong danh sach. Quan ly xem so cua
+  -- tung nguoi qua ql_sdt_nhansu khi mo chi tiet.
   return coalesce((
-    select jsonb_agg((to_jsonb(n) - 'hashpassword' - 'email')
+    select jsonb_agg((to_jsonb(n) - 'hashpassword' - 'email'
+                      - case when u.vaitro = 'admin' then '' else 'sdt' end)
                      || jsonb_build_object('co_email', n.email is not null)
                      order by (n.vaitro = 'admin') desc, (n.vaitro = 'quan_ly') desc, n.tennhansu)
     from public.nhansu n
   ), '[]'::jsonb);
+end;
+$function$;
+
+-- [18] So dien thoai cua mot nhan su, quan ly/admin goi khi mo chi tiet
+CREATE OR REPLACE FUNCTION public.ql_sdt_nhansu(p_sdt text, p_password text, p_manhansu integer)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+declare u public.nhansu; v_sdt text;
+begin
+  u := public._auth_nhansu(p_sdt, p_password);
+  if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
+  if u.vaitro not in ('quan_ly', 'admin') then
+    raise exception 'Chi quan ly hoac admin moi duoc xem';
+  end if;
+  select sdt into v_sdt from public.nhansu where manhansu = p_manhansu;
+  if not found then raise exception 'Khong tim thay nhan su'; end if;
+  return v_sdt;
 end;
 $function$;
 

@@ -93,8 +93,6 @@ grant execute on function ad_xem_calam(text,text) to anon;
 grant execute on function ad_xem_calam(text,text) to authenticated;
 
 revoke all on function ad_xoa_nhansu(text,text,integer) from public, anon, authenticated;
-grant execute on function ad_xoa_nhansu(text,text,integer) to anon;
-grant execute on function ad_xoa_nhansu(text,text,integer) to authenticated;
 
 revoke all on function ad_xuly_yeucau_matkhau(text,text,bigint,boolean) from public, anon, authenticated;
 grant execute on function ad_xuly_yeucau_matkhau(text,text,bigint,boolean) to anon;
@@ -109,8 +107,6 @@ grant execute on function dang_xuat(text,text) to anon;
 grant execute on function dang_xuat(text,text) to authenticated;
 
 revoke all on function gui_yeucau_quen_matkhau(text,text) from public, anon, authenticated;
-grant execute on function gui_yeucau_quen_matkhau(text,text) to anon;
-grant execute on function gui_yeucau_quen_matkhau(text,text) to authenticated;
 
 revoke all on function login_staff(text,text) from public, anon, authenticated;
 grant execute on function login_staff(text,text) to anon;
@@ -165,8 +161,6 @@ grant execute on function nv_lich_quan(text,text,integer) to anon;
 grant execute on function nv_lich_quan(text,text,integer) to authenticated;
 
 revoke all on function nv_lich_tuan_sau(text,text) from public, anon, authenticated;
-grant execute on function nv_lich_tuan_sau(text,text) to anon;
-grant execute on function nv_lich_tuan_sau(text,text) to authenticated;
 
 revoke all on function nv_luong_thang(text,text,integer) from public, anon, authenticated;
 grant execute on function nv_luong_thang(text,text,integer) to anon;
@@ -219,6 +213,9 @@ grant execute on function ql_ds_nghiphep(text,text) to authenticated;
 revoke all on function ql_ds_nhansu(text,text) from public, anon, authenticated;
 grant execute on function ql_ds_nhansu(text,text) to anon;
 grant execute on function ql_ds_nhansu(text,text) to authenticated;
+revoke all on function ql_sdt_nhansu(text,text,integer) from public, anon, authenticated;
+grant execute on function ql_sdt_nhansu(text,text,integer) to anon;
+grant execute on function ql_sdt_nhansu(text,text,integer) to authenticated;
 
 revoke all on function ql_ds_pass_ca(text,text) from public, anon, authenticated;
 grant execute on function ql_ds_pass_ca(text,text) to anon;

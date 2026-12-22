@@ -30,6 +30,7 @@ Các file trong `nang_cap/` chạy trên Supabase đang dùng, mỗi file một 
 | `nang_cap/15_ca_trung_gio_va_pass_ca.sql` | Chặn đăng ký ca trùng giờ, kiểm tra ngày làm cuối khi pass ca |
 | `nang_cap/16_sua_loi_luong_va_cham_cong.sql` | Chặn trả lương khi còn ca chưa chấm ra hoặc tổng âm, bỏ phụ cấp khi vắng cả tuần, chấm ra ca tối sau nửa đêm |
 | `nang_cap/17_sua_loi_quy_trinh_va_thiet_ke.sql` | Chốt và xếp ca tuần đang chạy khi quên chốt, lưu giờ ca vào từng dòng đăng ký, phụ cấp theo tuần, lương giờ phải lớn hơn 0, giờ tối đa ở mọi cách xếp, chặn pass ca đã chấm. Có đổi bảng, nên sao lưu dữ liệu trước khi chạy |
+| `nang_cap/18_khoa_xep_ca_va_an_so_dien_thoai.sql` | Khóa dòng nhân sự khi xếp ca (hai người xếp cùng lúc không tạo được ca chồng giờ), quên mật khẩu không lộ số admin, chặn gọi 3 hàm không dùng, quản lý không nhận danh sách số điện thoại (thêm hàm `ql_sdt_nhansu`) |
 
 ## Dựng database mới
 

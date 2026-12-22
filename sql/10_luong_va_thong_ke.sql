@@ -140,7 +140,7 @@ begin
   loop
     select * into r from public._tinh_luong_tuan(n.manhansu, t0);
     out_arr := out_arr || jsonb_build_object(
-      'manhansu', n.manhansu, 'tennhansu', n.tennhansu, 'sdt', n.sdt,
+      'manhansu', n.manhansu, 'tennhansu', n.tennhansu,
       'trangthai_nhansu', n.trangthai, 'luongtheogio', n.luongtheogio,
       'phucap_macdinh', public._phucap_mac_dinh(n.manhansu, t0),
       'gio_dukien', r.gio_dukien, 'so_ca_dukien', r.so_ca_dukien,
@@ -394,7 +394,7 @@ begin
     end loop;
 
     out_arr := out_arr || jsonb_build_object(
-      'manhansu', n.manhansu, 'tennhansu', n.tennhansu, 'sdt', n.sdt,
+      'manhansu', n.manhansu, 'tennhansu', n.tennhansu,
       'trangthai_nhansu', n.trangthai,
       'tong_gio', round(v_tong_gio, 2),
       'so_ca_tong', v_so_ca_tong,

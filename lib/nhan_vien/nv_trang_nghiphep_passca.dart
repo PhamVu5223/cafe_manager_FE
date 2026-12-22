@@ -43,8 +43,6 @@ class _LeaveTabState extends State<_LeaveTab> {
   bool _loading = true;
   bool _busy = false;
   String? _error;
-  String _tuanSauTu = '';
-  String _tuanSauDen = '';
   List<Map<String, dynamic>> _ds = [];
 
   @override
@@ -62,8 +60,6 @@ class _LeaveTabState extends State<_LeaveTab> {
       final res = await callRpc('nv_ds_nghiphep') as Map;
       if (!mounted) return;
       setState(() {
-        _tuanSauTu = '${res['tuan_sau_tu']}';
-        _tuanSauDen = '${res['tuan_sau_den']}';
         _ds = asList(res['ds']);
       });
     } catch (e) {
@@ -94,15 +90,6 @@ class _LeaveTabState extends State<_LeaveTab> {
     }
     if (soNgay > 30) {
       showMsg(context, 'Mỗi đơn nghỉ phép tối đa 30 ngày.');
-      return;
-    }
-    if (_tuanSauTu.isNotEmpty &&
-        tu.compareTo(_tuanSauDen) <= 0 &&
-        den.compareTo(_tuanSauTu) >= 0) {
-      showMsg(
-          context,
-          'Không xin nghỉ phép trong tuần sau (${dm(_tuanSauTu)} - ${dm(_tuanSauDen)}). '
-              'Muốn đổi ca tuần sau, hãy dùng Pass ca.');
       return;
     }
 

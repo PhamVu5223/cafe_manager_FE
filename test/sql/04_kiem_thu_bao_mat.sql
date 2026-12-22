@@ -30,3 +30,11 @@ select kt_loi('khoa cong khai khong goi duoc nv_lich_tuan_sau',
 select kt_loi('khoa cong khai khong goi duoc gui_yeucau_quen_matkhau',
   $$select gui_yeucau_quen_matkhau('0900000003', 'x')$$, 'permission denied');
 reset role;
+
+-- ---------- Nghỉ phép chỉ cho tuần chưa chốt ----------
+set thu.bay_gio = '2027-02-02 09:00+07';
+select kt('xin nghi tuan sau khi chua chot thi duoc',
+  (nv_xin_nghiphep('0910000003', thu.phien('0910000003'), '2027-02-09', '2027-02-11', 've que co viec')->>'ok')::boolean);
+insert into chotlich (tuan_tu_ngay) values ('2027-02-15');
+select kt_loi('xin nghi tuan da chot thi bi chan',
+  $$select nv_xin_nghiphep('0910000003', thu.phien('0910000003'), '2027-02-16', '2027-02-18', 've que co viec')$$, 'da chot');

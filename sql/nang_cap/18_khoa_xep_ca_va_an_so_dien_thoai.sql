@@ -12,6 +12,8 @@
 -- 4. ql_ds_nhansu chỉ gửi số điện thoại cho admin; quản lý xem số từng người qua
 --    hàm mới ql_sdt_nhansu. Bỏ số điện thoại khỏi ql_ds_nghiphep, ql_bang_luong_tuan,
 --    ql_thongke_thang, tb_ds_nguoi_nhan (app không hiển thị).
+-- 5. nv_xin_nghiphep: xin nghỉ phép được cho mọi tuần CHƯA chốt lịch
+--    (trước đây chặn cứng cả tuần sau).
 
 -- ===== ql_ds_nhansu (03_tai_khoan_nhan_su.sql) =====
 CREATE OR REPLACE FUNCTION public.ql_ds_nhansu(p_sdt text, p_password text)
@@ -614,6 +616,70 @@ begin
     from public.nhansu n
     where n.manhansu <> u.manhansu and n.trangthai = 'hoat_dong'
   ), '[]'::jsonb);
+end;
+$function$;
+
+-- ===== nv_xin_nghiphep (08_nghi_phep_va_pass_ca.sql) =====
+CREATE OR REPLACE FUNCTION public.nv_xin_nghiphep(p_sdt text, p_password text, p_tungay date, p_denngay date, p_lydo text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+declare
+  u public.nhansu;
+  homnay date := (now() at time zone 'Asia/Ho_Chi_Minh')::date;
+  t0 date := date_trunc('week', (now() at time zone 'Asia/Ho_Chi_Minh'))::date + 7;
+  v_id bigint; n_ngay int; q record; v_tieude text; v_tuan_chot date;
+begin
+  u := public._auth_nhansu(p_sdt, p_password);
+  if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
+  if u.vaitro <> 'nhan_vien' then raise exception 'Chi nhan vien moi xin nghi phep'; end if;
+  if p_tungay is null or p_denngay is null then raise exception 'Chua chon ngay nghi'; end if;
+  if p_denngay < p_tungay then raise exception 'Ngay ket thuc phai sau ngay bat dau'; end if;
+  if p_tungay < homnay then raise exception 'Khong xin nghi phep cho ngay da qua'; end if;
+
+  n_ngay := p_denngay - p_tungay + 1;
+  if n_ngay < 3 then raise exception 'Nghi phep phai tu 3 ngay lien tiep tro len'; end if;
+  if n_ngay > 30 then raise exception 'Moi don nghi phep toi da 30 ngay'; end if;
+
+    -- Chi xin nghi cho nhung tuan quan ly CHUA chot lich
+    select c.tuan_tu_ngay into v_tuan_chot
+    from public.chotlich c
+    where c.tuan_tu_ngay between date_trunc('week', p_tungay)::date
+                             and date_trunc('week', p_denngay)::date
+    order by c.tuan_tu_ngay limit 1;
+    if v_tuan_chot is not null then
+      raise exception 'Lich tuan % - % da chot, khong xin nghi duoc. Hay dung Pass ca hoac bao quan ly',
+        to_char(v_tuan_chot, 'DD/MM'), to_char(v_tuan_chot + 6, 'DD/MM');
+    end if;
+
+  if length(trim(coalesce(p_lydo, ''))) < 5 then
+    raise exception 'Ly do qua ngan (it nhat 5 ky tu)';
+  end if;
+
+  if exists (select 1 from public.nghiphep
+             where manhansu = u.manhansu and trangthai in ('cho_duyet', 'da_duyet')
+               and tungay <= p_denngay and denngay >= p_tungay) then
+    raise exception 'Ban da co don nghi phep trung thoi gian nay';
+  end if;
+  if (select count(*) from public.nghiphep
+      where manhansu = u.manhansu and trangthai = 'cho_duyet') >= 3 then
+    raise exception 'Ban dang co 3 don cho duyet, vui long doi quan ly xu ly';
+  end if;
+
+  insert into public.nghiphep (manhansu, tungay, denngay, lydo)
+  values (u.manhansu, p_tungay, p_denngay, left(trim(p_lydo), 300))
+  returning manghiphep into v_id;
+
+  v_tieude := 'Xin nghỉ phép ' || to_char(p_tungay, 'DD/MM') || ' - ' || to_char(p_denngay, 'DD/MM');
+  for q in select manhansu from public.nhansu where vaitro = 'quan_ly' loop
+    insert into public.thongbao (manhansu_nhan, manhansu_gui, loai, tieude, noidung)
+    values (q.manhansu, u.manhansu, 'xin_nghi_phep', v_tieude,
+            u.tennhansu || ' xin nghỉ ' || n_ngay || ' ngày. Lý do: ' || left(trim(p_lydo), 150));
+  end loop;
+
+  return jsonb_build_object('ok', true, 'manghiphep', v_id, 'songay', n_ngay);
 end;
 $function$;
 

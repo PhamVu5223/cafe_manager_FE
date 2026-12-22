@@ -170,7 +170,9 @@ class _LoginPageState extends State<LoginPage> {
                       height: 96,
                       fit: BoxFit.cover,
                     ),
-                  ),                  const Text(
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
                     'Blooming Brew Staff',
                     style: TextStyle(
                       fontSize: 28,

@@ -71,7 +71,7 @@ class _MenuShell extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: AppStyle.primary,
         foregroundColor: Colors.white,
-        title: Text('Cafe Manager · $roleLabel'),
+        title: Text('Blooming Brew · $roleLabel'),
         actions: [
           if (showBell) const NotificationBell(),
           IconButton(
@@ -391,7 +391,7 @@ class AdminMenu extends StatelessWidget {
       items: [
         MenuItem(
           Icons.key,
-          'Yêu cầu đăt lại mật khẩu',
+          'Yêu cầu đặt lại mật khẩu',
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(

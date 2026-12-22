@@ -34,7 +34,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: AppSession.navigatorKey,
-      title: 'Cafe Manager',
+      title: 'Blooming Brew Staff',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,

@@ -93,7 +93,6 @@ class _LoginPageState extends State<LoginPage> {
         return;
       }
 
-      // Không có mã phiên thì dừng, không bao giờ lưu mật khẩu thật xuống máy.
       final token = user['phien_token'];
       if (token is! String || token.isEmpty) {
         setState(() =>
@@ -172,7 +171,7 @@ class _LoginPageState extends State<LoginPage> {
                       fit: BoxFit.cover,
                     ),
                   ),                  const Text(
-                    'Cafe Manager',
+                    'Blooming Brew Staff',
                     style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.bold,
@@ -181,7 +180,7 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Đăng nhập để quản lý nhân sự',
+                    'Quản lý ca làm & nhân sự',
                     style: TextStyle(fontSize: 14, color: AppStyle.soft),
                   ),
                   const SizedBox(height: 28),

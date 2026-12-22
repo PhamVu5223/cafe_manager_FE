@@ -108,7 +108,71 @@ class _ShiftAssignPageState extends State<ShiftAssignPage> {
   List<Map<String, dynamic>> _rowsOf(String ngay, String maca) => _dangKy
       .where((x) => '${x['ngaylam']}' == ngay && '${x['maca']}' == maca)
       .toList();
+  /// Số giờ của một ca, tính từ giờ bắt đầu và kết thúc của ca đó.
+  double _gioCuaCa(String maca) {
+    final c = _ca.firstWhere((c) => '${c['maca']}' == maca,
+        orElse: () => const {});
+    if (c.isEmpty) return 0;
+    int phut(dynamic t) {
+      final p = '$t'.split(':');
+      return int.parse(p[0]) * 60 + int.parse(p[1]);
+    }
+    return (phut(c['gioketthuc']) - phut(c['giobatdau'])) / 60;
+  }
 
+  /// Giờ làm ước tính trong tuần của từng người (bỏ các ca đang xóa tạm).
+  /// Trả về danh sách (tên, số ca, số giờ), xếp người nhiều giờ nhất lên đầu.
+  List<(String, int, double)> get _gioTheoNguoi {
+    final ten = <int, String>{};
+    final soCa = <int, int>{};
+    final gio = <int, double>{};
+    for (final r in _dangKy) {
+      if (_toDel.contains(r['madangky'])) continue;
+      final ma = r['manhansu'] as int;
+      ten[ma] = '${r['ten']}';
+      soCa[ma] = (soCa[ma] ?? 0) + 1;
+      gio[ma] = (gio[ma] ?? 0) + _gioCuaCa('${r['maca']}');
+    }
+    final ds = [for (final ma in ten.keys) (ten[ma]!, soCa[ma]!, gio[ma]!)];
+    ds.sort((a, b) => b.$3.compareTo(a.$3));
+    return ds;
+  }
+
+  /// Bảng "Giờ làm ước tính" hiện dưới lịch tuần.
+  Widget _bangGio() {
+    final ds = _gioTheoNguoi;
+    if (ds.isEmpty) return const SizedBox.shrink();
+    String h(double v) =>
+        v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+    return CardBox(
+      child: Column(
+        children: [
+          for (final (ten, soCa, gio) in ds)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Expanded(child: Text(ten)),
+                  Text('$soCa ca',
+                      style: const TextStyle(color: AppStyle.soft)),
+                  const SizedBox(width: 16),
+                  SizedBox(
+                    width: 60,
+                    child: Text('${h(gio)} giờ',
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          // quá 48 giờ (mức mặc định) thì tô đỏ để chú ý
+                          color: gio > 48 ? AppStyle.danger : AppStyle.ink,
+                        )),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
   /// Nhân sự này có đang nghỉ phép (đã duyệt) vào ngày [ngay] không?
   bool _onLeave(int manv, String ngay) => _nghi.any((x) =>
   x['manhansu'] == manv &&
@@ -431,6 +495,10 @@ class _ShiftAssignPageState extends State<ShiftAssignPage> {
             ],
           ),
           const SizedBox(height: 16),
+          const SectionTitle('Giờ làm ước tính trong tuần'),
+          _bangGio(),
+          const SizedBox(height: 16),
+
         ],
       ),
     );
@@ -592,4 +660,4 @@ class _Legend extends StatelessWidget {
       ],
     );
   }
-}
+}

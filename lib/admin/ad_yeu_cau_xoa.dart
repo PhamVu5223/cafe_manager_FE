@@ -26,14 +26,6 @@ class _AdminDeleteRequestsPageState extends State<AdminDeleteRequestsPage> {
     _load();
   }
 
-  String _two(int n) => n.toString().padLeft(2, '0');
-
-  String _when(dynamic iso) {
-    final d = DateTime.tryParse('$iso')?.toLocal();
-    if (d == null) return '';
-    return '${_two(d.day)}/${_two(d.month)} ${_two(d.hour)}:${_two(d.minute)}';
-  }
-
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -231,7 +223,7 @@ class _AdminDeleteRequestsPageState extends State<AdminDeleteRequestsPage> {
               style: const TextStyle(color: AppStyle.soft, fontSize: 13)),
           const SizedBox(height: 6),
           Text(
-            'Quản lý ${y['nguoi_gui'] ?? '(đã bị xóa)'} đề nghị xóa • ${_when(y['ngaygui'])}',
+            'Quản lý ${y['nguoi_gui'] ?? '(đã bị xóa)'} đề nghị xóa • ${ngayGio(y['ngaygui'])}',
             style: const TextStyle(fontSize: 13, color: AppStyle.ink),
           ),
           const SizedBox(height: 2),

@@ -1,5 +1,3 @@
-// Kiểm thử các hàm định dạng dùng chung trên mọi màn hình.
-// Kiểm thử lương, chấm công và phân quyền nằm ở test/sql/.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -23,6 +21,14 @@ void main() {
 
   test('isoOf luôn đủ hai chữ số, đúng dạng server cần', () {
     expect(isoOf(DateTime(2026, 1, 5)), '2026-01-05');
+  });
+
+  test('so2 và ngayGio dùng chung', () {
+    expect(so2(7), '07');
+    expect(so2(12), '12');
+    expect(ngayGio('2026-12-07T14:05:00'), '07/12 14:05');
+    expect(ngayGio('2026-12-07T14:05:00', coNam: true), '07/12/2026 14:05');
+    expect(ngayGio(null), '');
   });
 
   test('giờ bỏ phần giây', () {

@@ -164,18 +164,14 @@ class _LoginPageState extends State<LoginPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 96,
-                    height: 96,
-                    decoration: const BoxDecoration(
-                      color: AppStyle.primary,
-                      shape: BoxShape.circle,
+                  ClipOval(
+                    child: Image.asset(
+                      'assets/images/LOGO-03.jpg',
+                      width: 96,
+                      height: 96,
+                      fit: BoxFit.cover,
                     ),
-                    child: const Icon(Icons.local_cafe,
-                        size: 52, color: Colors.white),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
+                  ),                  const Text(
                     'Cafe Manager',
                     style: TextStyle(
                       fontSize: 28,
@@ -196,7 +192,7 @@ class _LoginPageState extends State<LoginPage> {
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: const [
                         BoxShadow(
-                          color: Color(0x1F6F4E37),
+                          color: Color(0x1F2B4A07),
                           blurRadius: 16,
                           offset: Offset(0, 6),
                         ),

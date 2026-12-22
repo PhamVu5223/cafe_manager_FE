@@ -32,7 +32,6 @@ class _StaffListPageState extends State<StaffListPage> {
 
   // Chỉ 1 admin duy nhất trong hệ thống
   static const _roles = ['quan_ly', 'nhan_vien'];
-  static const _defaultPw = 'do admin quy định';
 
   bool get _admin => widget.laAdmin;
 
@@ -270,7 +269,7 @@ class _StaffListPageState extends State<StaffListPage> {
                 ),
                 const SizedBox(height: 12),
                 const Text(
-                  'Tài khoản mới là Nhân viên, mật khẩu mặc định $_defaultPw. '
+                  'Tài khoản mới là Nhân viên, mật khẩu mặc định $kMatKhauMacDinh. '
                       'Người đó phải đổi mật khẩu khi đăng nhập lần đầu.',
                   style: TextStyle(fontSize: 12, color: AppStyle.soft),
                 ),
@@ -302,7 +301,7 @@ class _StaffListPageState extends State<StaffListPage> {
           'p_luongtheogio': double.tryParse(luong.text.trim()) ?? 0,
           'p_phucap': double.tryParse(phucap.text.trim()) ?? 0,
         },
-        'Đã thêm tài khoản (mật khẩu mặc định $_defaultPw)',
+        'Đã thêm tài khoản (mật khẩu mặc định $kMatKhauMacDinh)',
       );
     }
     name.dispose();

@@ -26,14 +26,6 @@ class _AdminPasswordRequestsPageState extends State<AdminPasswordRequestsPage> {
     _load();
   }
 
-  String _two(int n) => n.toString().padLeft(2, '0');
-
-  String _when(dynamic iso) {
-    final d = DateTime.tryParse('$iso')?.toLocal();
-    if (d == null) return '';
-    return '${_two(d.day)}/${_two(d.month)} ${_two(d.hour)}:${_two(d.minute)}';
-  }
-
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -70,7 +62,6 @@ class _AdminPasswordRequestsPageState extends State<AdminPasswordRequestsPage> {
     }
   }
 
-  static const _defaultPw = 'do admin quy định';
 
   Future<void> _issue(Map<String, dynamic> y) async {
     final yes = await showDialog<bool>(
@@ -78,7 +69,7 @@ class _AdminPasswordRequestsPageState extends State<AdminPasswordRequestsPage> {
       builder: (ctx) => AlertDialog(
         title: Text('Cấp lại mật khẩu cho ${y['ten']}?'),
         content: const Text(
-          'Mật khẩu sẽ được đặt lại về mặc định $_defaultPw. '
+          'Mật khẩu sẽ được đặt lại về mặc định $kMatKhauMacDinh. '
               'Người dùng phải đổi mật khẩu ngay ở lần đăng nhập kế tiếp.',
         ),
         actions: [
@@ -105,7 +96,7 @@ class _AdminPasswordRequestsPageState extends State<AdminPasswordRequestsPage> {
         title: const Text('Đã cấp lại mật khẩu'),
         content: Text(
           'Báo cho ${y['ten']} (${y['sdt']}) đăng nhập bằng mật khẩu '
-              '$_defaultPw. Họ sẽ được yêu cầu đổi mật khẩu ngay.',
+              '$kMatKhauMacDinh. Họ sẽ được yêu cầu đổi mật khẩu ngay.',
         ),
         actions: [
           FilledButton(
@@ -268,7 +259,7 @@ class _AdminPasswordRequestsPageState extends State<AdminPasswordRequestsPage> {
           ),
           const SizedBox(height: 2),
           Text(
-              '${y['sdt']} · ${tenVaiTro(y['vaitro'] as String?)} · ${_when(y['ngaygui'])}',
+              '${y['sdt']} · ${tenVaiTro(y['vaitro'] as String?)} · ${ngayGio(y['ngaygui'])}',
               style: const TextStyle(fontSize: 12, color: AppStyle.soft)),
           if (ghichu.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -317,7 +308,7 @@ class _AdminPasswordRequestsPageState extends State<AdminPasswordRequestsPage> {
             ),
           ] else if (y['ngayxuly'] != null) ...[
             const SizedBox(height: 6),
-            Text('Xử lý lúc ${_when(y['ngayxuly'])}',
+            Text('Xử lý lúc ${ngayGio(y['ngayxuly'])}',
                 style: const TextStyle(fontSize: 12, color: AppStyle.soft)),
           ],
         ],

@@ -119,14 +119,6 @@ class _NotificationPanelState extends State<_NotificationPanel> {
     return null;
   }
 
-  String _two(int n) => n.toString().padLeft(2, '0');
-
-  String _when(dynamic iso) {
-    final d = DateTime.tryParse('$iso')?.toLocal();
-    if (d == null) return '';
-    return '${_two(d.day)}/${_two(d.month)}/${d.year} ${_two(d.hour)}:${_two(d.minute)}';
-  }
-
   int get _unread => _all.where((n) => n['dadoc'] != true).length;
 
   Future<void> _load() async {
@@ -374,7 +366,7 @@ class _NotificationPanelState extends State<_NotificationPanel> {
                   ],
                   const SizedBox(height: 4),
                   Text(
-                    '${from != null ? 'Từ $from · ' : ''}${_when(n['ngaytao'])}',
+                    '${from != null ? 'Từ $from · ' : ''}${ngayGio(n['ngaytao'], coNam: true)}',
                     style: const TextStyle(
                         fontSize: 11,
                         fontStyle: FontStyle.italic,

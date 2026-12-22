@@ -38,9 +38,7 @@ class _PayslipPageState extends State<PayslipPage> {
   }
 
   // ---------- tiện ích ----------
-  String _two(int n) => n.toString().padLeft(2, '0');
-
-  String _dm(DateTime d) => '${_two(d.day)}/${_two(d.month)}';
+  String _dm(DateTime d) => '${so2(d.day)}/${so2(d.month)}';
 
   /// 6 -> "6", 5.83 -> "5.83", 12.50 -> "12.5"
   String _h(num v) {
@@ -620,7 +618,7 @@ class _PayslipPageState extends State<PayslipPage> {
         style: const TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF3E2723))),
+            color: AppStyle.ink)),
   );
 
   Widget _stat(String label, String value) => Expanded(

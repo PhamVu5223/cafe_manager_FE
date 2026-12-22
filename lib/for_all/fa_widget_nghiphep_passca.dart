@@ -231,6 +231,23 @@ class CardBox extends StatelessWidget {
   }
 }
 
+/// 7 -> '07' (luôn đủ 2 chữ số).
+String so2(int n) => n.toString().padLeft(2, '0');
+
+/// Thời điểm server trả về -> '07/12 14:05' (giờ máy).
+/// coNam: true -> '07/12/2026 14:05'. Không đọc được -> ''.
+String ngayGio(dynamic iso, {bool coNam = false}) {
+  final d = DateTime.tryParse('$iso')?.toLocal();
+  if (d == null) return '';
+  final ngay = coNam
+      ? '${so2(d.day)}/${so2(d.month)}/${d.year}'
+      : '${so2(d.day)}/${so2(d.month)}';
+  return '$ngay ${so2(d.hour)}:${so2(d.minute)}';
+}
+
+/// Mô tả mật khẩu mặc định, dùng trong các hộp thoại của admin.
+const kMatKhauMacDinh = 'do admin quy định';
+
 void showMsg(BuildContext context, String text) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 }

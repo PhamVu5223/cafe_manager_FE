@@ -86,7 +86,7 @@ class WeekGrid extends StatelessWidget {
   /// Hàng tiêu đề: Thứ 2 + ngày/tháng.
   TableRow _headerRow() {
     return TableRow(
-      decoration: const BoxDecoration(color: Color(0xFFF3ECE6)),
+      decoration: const BoxDecoration(color: Color(0xFFE8EFDD)),
       children: [
         const SizedBox(height: 44),
         for (var i = 0; i < 7; i++)

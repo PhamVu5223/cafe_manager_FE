@@ -54,7 +54,7 @@ class _MenuShell extends StatelessWidget {
   final String roleLabel;
   final List<MenuItem> items;
   final Widget? top;
-  final bool showBell; // false với tài khoản vô hiệu (không dùng được thông báo)
+  final bool showBell;
 
   const _MenuShell({
     required this.user,
@@ -272,14 +272,6 @@ class StaffMenu extends StatelessWidget {
       top: const _ScanButton(),
       items: [
         MenuItem(
-          Icons.calendar_view_week,
-          'Lịch làm việc',
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const SchedulePage()),
-          ),
-        ),
-        MenuItem(
           Icons.edit_calendar,
           'Đăng ký lịch tuần sau',
           onTap: () => Navigator.push(
@@ -288,11 +280,11 @@ class StaffMenu extends StatelessWidget {
           ),
         ),
         MenuItem(
-          Icons.receipt_long,
-          'Phiếu lương',
+          Icons.calendar_view_week,
+          'Lịch làm việc',
           onTap: () => Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => const PayslipPage()),
+            MaterialPageRoute(builder: (_) => const SchedulePage()),
           ),
         ),
         MenuItem(
@@ -301,6 +293,14 @@ class StaffMenu extends StatelessWidget {
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const LeaveShiftPage()),
+          ),
+        ),
+        MenuItem(
+          Icons.receipt_long,
+          'Phiếu lương',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const PayslipPage()),
           ),
         ),
         _profileItem(context, user),
@@ -330,6 +330,14 @@ class ManagerMenu extends StatelessWidget {
           ),
         ),
         MenuItem(
+          Icons.insights,
+          'Thống kê',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const ThongKePage()),
+          ),
+        ),
+        MenuItem(
           Icons.calendar_month,
           'Phân công ca',
           onTap: () => Navigator.push(
@@ -338,18 +346,19 @@ class ManagerMenu extends StatelessWidget {
           ),
         ),
         MenuItem(
-          Icons.fact_check,
-          'Chấm công',
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const QlChamCongPage()),
-          ),
-        ),        MenuItem(
           Icons.event_busy,
           'Nghỉ phép & Pass ca',
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const ManagerLeavePage()),
+          ),
+        ),
+        MenuItem(
+          Icons.fact_check,
+          'Chấm công',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const QlChamCongPage()),
           ),
         ),
         MenuItem(
@@ -360,14 +369,7 @@ class ManagerMenu extends StatelessWidget {
             MaterialPageRoute(builder: (_) => const PayrollPage()),
           ),
         ),
-        MenuItem(
-          Icons.insights,
-          'Thống kê',
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const ThongKePage()),
-          ),
-        ),
+
         _sendNoticeItem(context),
         _profileItem(context, user),
       ],
@@ -388,16 +390,8 @@ class AdminMenu extends StatelessWidget {
       top: _AdminInfoCard(user: user),
       items: [
         MenuItem(
-          Icons.manage_accounts,
-          'Quản lý nhân sự',
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const StaffListPage(laAdmin: true)),
-          ),
-        ),
-        MenuItem(
           Icons.key,
-          'Yêu cầu mật khẩu',
+          'Yêu cầu đăt lại mật khẩu',
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
@@ -406,11 +400,27 @@ class AdminMenu extends StatelessWidget {
         ),
         MenuItem(
           Icons.person_remove,
-          'Yêu cầu xóa tài khoản',
+          'Yêu cầu vô hiệu hóa tài khoản',
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
                 builder: (_) => const AdminDeleteRequestsPage()),
+          ),
+        ),
+        MenuItem(
+          Icons.settings,
+          'Cài đặt hệ thống',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const AdminShiftTypesPage()),
+          ),
+        ),
+        MenuItem(
+          Icons.manage_accounts,
+          'Nhân sự',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const StaffListPage(laAdmin: true)),
           ),
         ),
         MenuItem(
@@ -438,14 +448,6 @@ class AdminMenu extends StatelessWidget {
           ),
         ),
         _sendNoticeItem(context),
-        MenuItem(
-          Icons.settings,
-          'Cài đặt hệ thống',
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const AdminShiftTypesPage()),
-          ),
-        ),
         _profileItem(context, user),
       ],
     );

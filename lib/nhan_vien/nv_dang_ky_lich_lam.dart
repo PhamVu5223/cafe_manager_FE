@@ -25,6 +25,11 @@ class _ShiftRegisterPageState extends State<ShiftRegisterPage> {
 
   final Set<String> _draft = {};
 
+  // Lịch cố định: các (thứ, ca) hệ thống tự đăng ký mỗi tuần, và đang bật hay tắt
+  List<Map<String, dynamic>> _coDinh = [];
+  bool _coDinhBat = false;
+  bool _coDinhBusy = false; // đang lưu / bật / tắt, khóa nút tránh bấm đúp
+
   @override
   void initState() {
     super.initState();
@@ -54,6 +59,14 @@ class _ShiftRegisterPageState extends State<ShiftRegisterPage> {
     try {
       final m = Map<String, dynamic>.from(
           await callRpc('nv_lich_quan', {'p_tuan': 1}) as Map);
+      // Lịch cố định: lỗi (vd server chưa nâng cấp) thì coi như chưa có, trang vẫn dùng được
+      Map<String, dynamic> cd = {'ca': [], 'bat': false};
+      try {
+        cd = Map<String, dynamic>.from(
+            await callRpc('nv_xem_lich_co_dinh') as Map);
+      } catch (_) {
+        // bỏ qua: không có lịch cố định thì vẫn đăng ký tay bình thường
+      }
       final toi = m['toi'] as int;
       // chỉ giữ đăng ký của chính mình, bỏ đăng ký của người khác
       final dk = asList(m['dang_ky']).where((x) => x['manhansu'] == toi).toList();
@@ -71,6 +84,8 @@ class _ShiftRegisterPageState extends State<ShiftRegisterPage> {
         _draft
           ..clear()
           ..addAll(mine.keys);
+        _coDinh = asList(cd['ca']);
+        _coDinhBat = cd['bat'] == true;
       });
     } catch (e) {
       if (mounted) setState(() => _error = errText(e));
@@ -100,6 +115,66 @@ class _ShiftRegisterPageState extends State<ShiftRegisterPage> {
       if (mounted) showMsg(context, errText(e));
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  static const _tenThu = ['', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+
+  /// Mô tả ngắn lịch cố định, ví dụ "T2 Ca sáng, T4 Ca tối".
+  String get _moTaCoDinh {
+    final ds = [..._coDinh]..sort((a, b) {
+        final t = (a['thu'] as int).compareTo(b['thu'] as int);
+        return t != 0 ? t : '${a['maca']}'.compareTo('${b['maca']}');
+      });
+    return ds
+        .map((x) => '${_tenThu[x['thu'] as int]} ${caName('${x['maca']}')}')
+        .join(', ');
+  }
+
+  /// Lấy các ô đang chọn trên bảng, quy về (thứ, ca) rồi lưu làm lịch cố định.
+  Future<void> _luuCoDinh() async {
+    if (_coDinhBusy) return;
+    if (_draft.isEmpty) {
+      showMsg(context, 'Hãy chọn các ca trên bảng trước khi lưu lịch cố định');
+      return;
+    }
+    final ca = _draft.map((k) {
+      final p = k.split('|');
+      // weekday: 1 = thứ Hai ... 7 = Chủ nhật, khớp với cách server lưu
+      return {'thu': DateTime.parse(p[0]).weekday, 'maca': p[1]};
+    }).toList();
+    final ok = await confirmDialog(context,
+        title: 'Lưu lịch cố định?',
+        message: 'Sáng thứ Hai hằng tuần, hệ thống sẽ tự đăng ký các ca này cho tuần '
+            'kế tiếp (nếu bạn chưa tự đăng ký). Bạn có thể tắt bất cứ lúc nào.',
+        okText: 'Lưu');
+    if (!ok || !mounted) return;
+    await _chayCoDinh(() => callRpc('nv_luu_lich_co_dinh', {'p_ca': ca}),
+        'Đã lưu lịch cố định');
+  }
+
+  /// Bật / tắt tự đăng ký (lịch đã lưu vẫn giữ, bật lại là dùng tiếp).
+  Future<void> _batTatCoDinh(bool bat) => _chayCoDinh(
+      () => callRpc('nv_bat_lich_co_dinh', {'p_bat': bat}),
+      bat ? 'Đã bật tự đăng ký' : 'Đã tắt, hệ thống sẽ không tự đăng ký nữa');
+
+  /// Gọi server, tải lại lịch cố định, báo kết quả.
+  Future<void> _chayCoDinh(Future<dynamic> Function() goi, String okMsg) async {
+    setState(() => _coDinhBusy = true);
+    try {
+      await goi();
+      final cd = Map<String, dynamic>.from(
+          await callRpc('nv_xem_lich_co_dinh') as Map);
+      if (!mounted) return;
+      setState(() {
+        _coDinh = asList(cd['ca']);
+        _coDinhBat = cd['bat'] == true;
+      });
+      showMsg(context, okMsg);
+    } catch (e) {
+      if (mounted) showMsg(context, errText(e));
+    } finally {
+      if (mounted) setState(() => _coDinhBusy = false);
     }
   }
 
@@ -213,6 +288,61 @@ class _ShiftRegisterPageState extends State<ShiftRegisterPage> {
             onCellTap: _tapCell,
             // tô nền ô mà mình đang đăng ký
             highlight: (d, m) => _draft.contains('$d|$m'),
+          ),
+          const SizedBox(height: 16),
+          _theCoDinh(),
+        ],
+      ),
+    );
+  }
+
+  /// Thẻ "Lịch cố định": lưu lựa chọn trên bảng làm lịch mỗi tuần, bật / tắt tự đăng ký.
+  Widget _theCoDinh() {
+    return CardBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.event_repeat, color: AppStyle.primary),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text('Lịch cố định mỗi tuần',
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        color: AppStyle.ink)),
+              ),
+              // Công tắc bật / tắt; chưa lưu lịch cố định thì không bật được
+              Switch(
+                value: _coDinhBat,
+                onChanged:
+                    (_coDinh.isEmpty || _coDinhBusy) ? null : _batTatCoDinh,
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _coDinh.isEmpty
+                ? 'Chưa có. Chọn các ca trên bảng rồi bấm "Lưu làm lịch cố định" '
+                    'để hệ thống tự đăng ký giống vậy mỗi tuần.'
+                : '${_coDinhBat ? 'Đang bật' : 'Đã tắt'}: $_moTaCoDinh',
+            style: const TextStyle(color: AppStyle.soft, fontSize: 13),
+          ),
+          if (_coDinhBat)
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text(
+                  'Sáng thứ Hai hệ thống tự đăng ký tuần kế tiếp nếu bạn chưa tự đăng ký.',
+                  style: TextStyle(color: AppStyle.soft, fontSize: 12)),
+            ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _coDinhBusy ? null : _luuCoDinh,
+            icon: const Icon(Icons.save_outlined),
+            label: Text(_coDinh.isEmpty
+                ? 'Lưu làm lịch cố định'
+                : 'Cập nhật lịch cố định theo bảng'),
           ),
         ],
       ),

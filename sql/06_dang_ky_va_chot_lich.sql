@@ -162,12 +162,7 @@ begin
     raise exception 'Ngay % co hai ca trung gio, hay bo bot mot ca', v_trung;
   end if;
 
-  -- [V7] Khong vuot so gio toi da moi ngay, moi tuan
-  for d in select distinct x.ngaylam from public.dangkycalam x
-           where x.manhansu = u.manhansu and x.ngaylam between t0 and t0 + 6
-             and x.trangthai <> 'da_huy' loop
-    perform public._kiem_tra_gio_toi_da(u.manhansu, d);
-  end loop;
+  -- [19] Dang ky la lich CO THE lam nen khong gioi han gio; gio toi da kiem tra luc quan ly chot
 
   select count(*) into n_tong from public.dangkycalam
   where manhansu = u.manhansu and ngaylam between t0 and t0 + 6 and trangthai <> 'da_huy';
@@ -431,6 +426,35 @@ begin
     raise exception 'Chua dat luong gio cho: %. Hay dat luong o danh sach nhan vien truoc khi chot', v_ten;
   end if;
 
+  -- [19] Nhan vien duoc dang ky qua gio, nen luc chot moi chan: ai con vuot gio toi da
+  -- moi ngay / moi tuan thi quan ly phai bo bot ca truoc
+  with ca as (  -- ca se nam trong lich sau khi chot
+    select d.manhansu, d.ngaylam, d.trangthai = 'da_dang_ky' as moi,
+           extract(epoch from (d.ca_ketthuc - d.ca_batdau)) / 3600.0 as gio
+    from public.dangkycalam d
+    where d.ngaylam between t0 and t0 + 6
+      and (d.trangthai = 'da_chot'
+           or (d.trangthai = 'da_dang_ky' and d.ngaylam + d.ca_batdau > bay_gio))
+  ), muc as (
+    select coalesce((select nullif(giatri, '')::numeric from public.cauhinh where khoa = 'xeplich_gio_toi_da_ngay'), 10) as ngay,
+           coalesce((select nullif(giatri, '')::numeric from public.cauhinh where khoa = 'xeplich_gio_toi_da_tuan'), 48) as tuan
+  ), qua as (
+    select c.manhansu, c.ngaylam, round(sum(c.gio), 1) || ' gio ngay ' || to_char(c.ngaylam, 'DD/MM')
+           || ', toi da ' || (select m.ngay from muc m) as mota
+    from ca c group by c.manhansu, c.ngaylam
+    having bool_or(c.moi) and sum(c.gio) > (select m.ngay from muc m)
+    union all
+    select c.manhansu, null, round(sum(c.gio), 1) || ' gio trong tuan, toi da ' || coalesce(q.gio_toi_da_tuan, (select m.tuan from muc m))
+    from ca c left join public.quydinh_xeplich q on q.manhansu = c.manhansu
+    group by c.manhansu, q.gio_toi_da_tuan
+    having bool_or(c.moi) and sum(c.gio) > coalesce(q.gio_toi_da_tuan, (select m.tuan from muc m))
+  )
+  select string_agg(n0.tennhansu || ' (' || qua.mota || ')', '; ' order by n0.tennhansu, qua.ngaylam) into v_ten
+  from qua join public.nhansu n0 on n0.manhansu = qua.manhansu;
+  if v_ten is not null then
+    raise exception 'Vuot gio toi da, hay bo bot ca truoc khi chot: %', v_ten;
+  end if;
+
   update public.dangkycalam set trangthai = 'da_chot'
   where ngaylam between t0 and t0 + 6 and trangthai = 'da_dang_ky'
     and ngaylam + ca_batdau > bay_gio;
@@ -524,6 +548,189 @@ begin
     end if;
   end if;
   return new;
+end;
+$function$;
+
+-- [19] Xem lịch cố định của chính mình
+CREATE OR REPLACE FUNCTION public.nv_xem_lich_co_dinh(p_sdt text, p_password text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+declare u public.nhansu; l public.lichcodinh;
+begin
+  u := public._auth_nhansu(p_sdt, p_password);
+  if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
+  select * into l from public.lichcodinh where manhansu = u.manhansu;
+  if not found then
+    return jsonb_build_object('co_lich', false, 'bat', false, 'ca', '[]'::jsonb);
+  end if;
+  return jsonb_build_object('co_lich', jsonb_array_length(l.ca) > 0, 'bat', l.bat,
+                            'ca', l.ca, 'cap_nhat_luc', l.cap_nhat_luc);
+end;
+$function$;
+
+-- [19] Lưu lịch cố định: p_ca = [{"thu": 1..7 (1 = thứ Hai), "maca": "..."}].
+-- Lưu xong thì bật tự đăng ký. Gửi danh sách rỗng là xóa lịch cố định.
+CREATE OR REPLACE FUNCTION public.nv_luu_lich_co_dinh(p_sdt text, p_password text, p_ca jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+declare
+  u public.nhansu;
+  t0 date := date_trunc('week', (now() at time zone 'Asia/Ho_Chi_Minh'))::date + 7;
+  e jsonb; v_thu int; v_ca jsonb := '[]'::jsonb; v_trung text;
+begin
+  u := public._auth_nhansu(p_sdt, p_password);
+  if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
+  if u.vaitro <> 'nhan_vien' then raise exception 'Chi nhan vien moi luu lich co dinh'; end if;
+  if p_ca is null or jsonb_typeof(p_ca) <> 'array' then
+    raise exception 'Du lieu lich khong hop le';
+  end if;
+
+  if jsonb_array_length(p_ca) = 0 then
+    delete from public.lichcodinh where manhansu = u.manhansu;
+    return jsonb_build_object('ok', true, 'so_ca', 0, 'bat', false);
+  end if;
+
+  -- Kiem tra tung ca: thu 1-7, ca co trong lich tuan sau; bo trung lap
+  for e in select * from jsonb_array_elements(p_ca) loop
+    v_thu := (e->>'thu')::int;
+    if v_thu is null or v_thu < 1 or v_thu > 7 then raise exception 'Thu trong tuan khong hop le'; end if;
+    if not exists (select 1 from public._ca_cua_tuan(t0) k where k.maca = e->>'maca') then
+      raise exception 'Ca % khong ton tai hoac da ngung dung', e->>'maca';
+    end if;
+    if not v_ca @> jsonb_build_array(jsonb_build_object('thu', v_thu, 'maca', e->>'maca')) then
+      v_ca := v_ca || jsonb_build_array(jsonb_build_object('thu', v_thu, 'maca', e->>'maca'));
+    end if;
+  end loop;
+
+  -- Hai ca cung mot thu khong duoc trung gio
+  select a.x->>'thu' into v_trung
+  from jsonb_array_elements(v_ca) a(x)
+  join jsonb_array_elements(v_ca) b(x) on b.x->>'thu' = a.x->>'thu' and b.x->>'maca' > a.x->>'maca'
+  join public._ca_cua_tuan(t0) ka on ka.maca = a.x->>'maca'
+  join public._ca_cua_tuan(t0) kb on kb.maca = b.x->>'maca'
+  where ka.giobatdau < kb.gioketthuc and kb.giobatdau < ka.gioketthuc
+  limit 1;
+  if v_trung is not null then
+    raise exception 'Thu % co hai ca trung gio, hay bo bot mot ca', public._ten_thu(v_trung::int);
+  end if;
+
+  insert into public.lichcodinh (manhansu, ca, bat, cap_nhat_luc)
+  values (u.manhansu, v_ca, true, now())
+  on conflict (manhansu) do update set ca = excluded.ca, bat = true, cap_nhat_luc = now();
+
+  return jsonb_build_object('ok', true, 'so_ca', jsonb_array_length(v_ca), 'bat', true);
+end;
+$function$;
+
+-- [19] Bật / tắt tự đăng ký theo lịch cố định (giữ nguyên lịch đã lưu)
+CREATE OR REPLACE FUNCTION public.nv_bat_lich_co_dinh(p_sdt text, p_password text, p_bat boolean)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+declare u public.nhansu; l public.lichcodinh;
+begin
+  u := public._auth_nhansu(p_sdt, p_password);
+  if u.manhansu is null then raise exception 'Sai thong tin dang nhap'; end if;
+  select * into l from public.lichcodinh where manhansu = u.manhansu for update;
+  if coalesce(p_bat, false) and (not found or jsonb_array_length(l.ca) = 0) then
+    raise exception 'Ban chua luu lich co dinh nao';
+  end if;
+  if found then
+    update public.lichcodinh set bat = coalesce(p_bat, false), cap_nhat_luc = now()
+    where manhansu = u.manhansu;
+  end if;
+  return jsonb_build_object('ok', true, 'bat', coalesce(p_bat, false) and found);
+end;
+$function$;
+
+-- [19] Tên thứ cho câu báo lỗi: 1 -> 'Hai', 7 -> 'Chu nhat'
+CREATE OR REPLACE FUNCTION public._ten_thu(p_thu integer)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+AS $function$
+  select case when p_thu = 7 then 'Chu nhat'
+              else (array['Hai','Ba','Tu','Nam','Sau','Bay'])[p_thu] end;
+$function$;
+
+-- [19] Thứ Hai 08:05: đăng ký sẵn tuần sau cho nhân viên đang bật lịch cố định.
+-- Chỉ làm với người CHƯA có ca nào ở tuần sau (không đè lên lịch tự đăng ký).
+-- Ca nào vướng nghỉ phép, ngày làm cuối hay trùng giờ thì bỏ qua.
+CREATE OR REPLACE FUNCTION public._job_dang_ky_lich_co_dinh()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+declare
+  t0 date := date_trunc('week', (now() at time zone 'Asia/Ho_Chi_Minh'))::date + 7;
+  r record; e jsonb; d date; m text; q record;
+  n_them int; n_bo int; n_nguoi int := 0; tuan text; v_tieude text; v_noidung text;
+begin
+  if exists (select 1 from public.chotlich where tuan_tu_ngay = t0) then return 0; end if;
+  tuan := to_char(t0, 'DD/MM') || ' - ' || to_char(t0 + 6, 'DD/MM');
+
+  for r in select l.manhansu, l.ca, n.tennhansu
+           from public.lichcodinh l join public.nhansu n on n.manhansu = l.manhansu
+           where l.bat and jsonb_array_length(l.ca) > 0
+             and n.vaitro = 'nhan_vien' and n.trangthai = 'hoat_dong' and n.luongtheogio > 0
+           order by l.manhansu loop
+    -- khoa dong nhan su nhu cac cach xep ca khac
+    perform 1 from public.nhansu where manhansu = r.manhansu for update;
+    if exists (select 1 from public.dangkycalam
+               where manhansu = r.manhansu and ngaylam between t0 and t0 + 6
+                 and trangthai <> 'da_huy') then
+      continue;
+    end if;
+
+    n_them := 0; n_bo := 0;
+    for e in select x from jsonb_array_elements(r.ca) x
+             order by (x->>'thu')::int, x->>'maca' loop
+      d := t0 + (e->>'thu')::int - 1;
+      m := e->>'maca';
+      if not exists (select 1 from public._ca_theo_ngay(m, d))
+         or public._trung_ca(r.manhansu, d, m) then
+        n_bo := n_bo + 1;
+        continue;
+      end if;
+      begin
+        -- trigger chan ngay nghi phep / sau ngay lam cuoi
+        insert into public.dangkycalam (manhansu, maca, ngaylam, trangthai)
+        values (r.manhansu, m, d, 'da_dang_ky');
+        n_them := n_them + 1;
+      exception when others then
+        n_bo := n_bo + 1;  -- huy rieng ca nay, cac ca khac van giu
+      end;
+    end loop;
+
+    if n_them > 0 then
+      n_nguoi := n_nguoi + 1;
+      insert into public.thongbao (manhansu_nhan, loai, tieude, noidung, tuan_tu_ngay)
+      values (r.manhansu, 'lich_co_dinh', 'Đã đăng ký sẵn lịch tuần ' || tuan,
+              'Hệ thống đã đăng ký ' || n_them || ' ca theo lịch cố định của bạn'
+              || case when n_bo > 0 then ', bỏ qua ' || n_bo || ' ca (nghỉ phép hoặc trùng giờ)' else '' end
+              || '. Bạn vẫn sửa được trước khi quản lý chốt lịch.', t0);
+      v_tieude := 'Lịch tuần ' || tuan || ' chờ chốt';
+      v_noidung := r.tennhansu || ' đã có ' || n_them || ' ca đăng ký tuần ' || tuan || ' (tự động theo lịch cố định).';
+      for q in select manhansu from public.nhansu where vaitro = 'quan_ly' loop
+        insert into public.thongbao (manhansu_nhan, manhansu_gui, loai, tieude, noidung, tuan_tu_ngay)
+        values (q.manhansu, r.manhansu, 'dang_ky_lich', v_tieude, v_noidung, t0);
+      end loop;
+    elsif n_bo > 0 then
+      insert into public.thongbao (manhansu_nhan, loai, tieude, noidung, tuan_tu_ngay)
+      values (r.manhansu, 'lich_co_dinh', 'Chưa đăng ký được lịch tuần ' || tuan,
+              'Không ca nào trong lịch cố định đăng ký được (nghỉ phép hoặc trùng giờ). Hãy tự đăng ký tuần này.', t0);
+    end if;
+  end loop;
+  return n_nguoi;
 end;
 $function$;
 

@@ -171,6 +171,15 @@ create table public.quydinh_xeplich (
   cap_nhat_luc timestamp with time zone default now() not null
 );
 
+-- [19] Lịch cố định của nhân viên: các (thứ, ca) muốn làm mỗi tuần.
+-- bat = true thì sáng thứ Hai hệ thống tự đăng ký tuần sau theo lịch này.
+create table public.lichcodinh (
+  manhansu integer not null,
+  ca jsonb default '[]'::jsonb not null,
+  bat boolean default true not null,
+  cap_nhat_luc timestamp with time zone default now() not null
+);
+
 -- Thông báo trong app
 create table public.thongbao (
   mathongbao bigint generated always as identity not null,
@@ -273,6 +282,8 @@ alter table public.nhansu add constraint nhansu_vaitro_check CHECK (((vaitro)::t
 alter table public.phien_dangnhap add constraint phien_dangnhap_pkey PRIMARY KEY (token);
 alter table public.quydinh_xeplich add constraint quydinh_xeplich_gio_check CHECK (((gio_toi_da_tuan IS NULL) OR (gio_toi_da_tuan > (0)::numeric)));
 alter table public.quydinh_xeplich add constraint quydinh_xeplich_pkey PRIMARY KEY (manhansu);
+alter table public.lichcodinh add constraint lichcodinh_pkey PRIMARY KEY (manhansu);
+alter table public.lichcodinh add constraint lichcodinh_ca_check CHECK ((jsonb_typeof(ca) = 'array'::text));
 alter table public.thongbao add constraint thongbao_pkey PRIMARY KEY (mathongbao);
 alter table public.yeucauchinhsua add constraint yeucauchinhsua_noidung_check CHECK ((length(TRIM(BOTH FROM noidung)) >= 5));
 alter table public.yeucauchinhsua add constraint yeucauchinhsua_pkey PRIMARY KEY (mayeucau);
@@ -299,6 +310,7 @@ alter table public.nghiphep add constraint nghiphep_manhansu_fkey FOREIGN KEY (m
 alter table public.nghiphep add constraint nghiphep_manhansu_xuly_fkey FOREIGN KEY (manhansu_xuly) REFERENCES nhansu(manhansu) ON DELETE SET NULL;
 alter table public.phien_dangnhap add constraint phien_dangnhap_manhansu_fkey FOREIGN KEY (manhansu) REFERENCES nhansu(manhansu) ON DELETE CASCADE;
 alter table public.quydinh_xeplich add constraint quydinh_xeplich_manhansu_fkey FOREIGN KEY (manhansu) REFERENCES nhansu(manhansu) ON DELETE CASCADE;
+alter table public.lichcodinh add constraint lichcodinh_manhansu_fkey FOREIGN KEY (manhansu) REFERENCES nhansu(manhansu) ON DELETE CASCADE;
 alter table public.thongbao add constraint thongbao_manhansu_gui_fkey FOREIGN KEY (manhansu_gui) REFERENCES nhansu(manhansu) ON DELETE SET NULL;
 alter table public.thongbao add constraint thongbao_manhansu_nhan_fkey FOREIGN KEY (manhansu_nhan) REFERENCES nhansu(manhansu) ON DELETE CASCADE;
 alter table public.yeucauchinhsua add constraint yeucauchinhsua_manhansu_fkey FOREIGN KEY (manhansu) REFERENCES nhansu(manhansu) ON DELETE CASCADE;
@@ -347,6 +359,7 @@ alter table public.nghiphep enable row level security;
 alter table public.nhansu enable row level security;
 alter table public.phien_dangnhap enable row level security;
 alter table public.quydinh_xeplich enable row level security;
+alter table public.lichcodinh enable row level security;
 alter table public.thongbao enable row level security;
 alter table public.yeucauchinhsua enable row level security;
 alter table public.yeucaudoica enable row level security;

@@ -21,6 +21,11 @@ begin
      or u.ngay_cuoi_lam < (now() at time zone 'Asia/Ho_Chi_Minh')::date then
     raise exception 'Tai khoan da bi vo hieu hoa, ban chi con xem duoc phieu luong';
   end if;
+    -- Doi mat khau chu dong chi danh cho tai khoan da xac nhan email.
+    -- Lan dau dang nhap (phaidoimk = true) van doi duoc du chua co email.
+    if not u.phaidoimk and u.email is null then
+      raise exception 'Hay them email truoc khi doi mat khau (Thong tin ca nhan > Them email)';
+    end if;
   if not u.phaidoimk and not exists (
        select 1 from public.phien_dangnhap
        where token = p_password and tao_luc > now() - interval '5 minutes') then

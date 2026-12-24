@@ -16,6 +16,9 @@ select cron.schedule('vohieu_den_han', '5 17 * * *', 'select public.job_vohieu_d
 -- Thứ Hai 08:00: mở đăng ký lịch
 select cron.schedule('nhac_lich_mo_t2', '0 1 * * 1', 'select public.job_nhac_lich(''mo'')');
 
+-- Thứ Hai 08:05: đăng ký sẵn tuần sau theo lịch cố định của nhân viên
+select cron.schedule('dang_ky_lich_co_dinh', '5 1 * * 1', 'select public._job_dang_ky_lich_co_dinh()');
+
 -- Thứ Tư 18:00: nhắc người chưa đăng ký
 select cron.schedule('nhac_lich_nv_t4', '0 11 * * 3', 'select public.job_nhac_lich(''nhac_nv'')');
 

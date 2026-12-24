@@ -134,10 +134,20 @@ select kt('sua cong ca cu theo gio ca luc lam: 4 gio, khong phai 3',
 
 -- ================= V7: giờ tối đa =================
 set thu.bay_gio = '2027-01-19 09:00+07';
-select kt_loi('dang ky qua 10 gio mot ngay bi chan',
-  $$select nv_luu_lich_tuan_sau('0910000002', thu.phien('0910000002'),
-     '[{"ngaylam":"2027-01-25","maca":"ca_sang"},{"ngaylam":"2027-01-25","maca":"ca_trua"},{"ngaylam":"2027-01-25","maca":"ca_chieu"}]'::jsonb)$$,
-  'moi ngay');
+select kt('nhan vien duoc dang ky qua 10 gio mot ngay',
+  (nv_luu_lich_tuan_sau('0910000002', phien('0910000002'),
+     '[{"ngaylam":"2027-01-25","maca":"ca_sang"},{"ngaylam":"2027-01-25","maca":"ca_trua"},{"ngaylam":"2027-01-25","maca":"ca_chieu"}]'::jsonb)->>'them')::int = 3);
+select kt_loi('con nguoi vuot gio trong ngay thi khong chot duoc',
+  $$select ql_chot_lich('0910000001', thu.ql())$$, 'gio ngay 25/01');
+select kt('chot bi chan thi ca van o trang thai cho chot',
+  (select count(*) = 3 from dangkycalam where manhansu = ma('0910000002') and ngaylam = '2027-01-25' and trangthai = 'da_dang_ky'));
+-- dat tran tuan 8 gio, bo bot ca de moi ngay hop le nhung ca tuan van qua
+select ql_dat_quydinh_xeplich('0910000001', ql(), ma('0910000002'), 8, true, true) \g /dev/null
+select nv_luu_lich_tuan_sau('0910000002', phien('0910000002'),
+  '[{"ngaylam":"2027-01-25","maca":"ca_sang"},{"ngaylam":"2027-01-27","maca":"ca_sang"}]'::jsonb) \g /dev/null
+select kt_loi('vuot gio toi da tuan cung khong chot duoc',
+  $$select ql_chot_lich('0910000001', thu.ql())$$, 'gio trong tuan');
+select nv_luu_lich_tuan_sau('0910000002', phien('0910000002'), '[]'::jsonb) \g /dev/null
 select ql_dat_quydinh_xeplich('0910000001', ql(), ma('0910000002'), 8, true, true) \g /dev/null
 select ql_gan_ca('0910000001', ql(), ma('0910000002'), 'ca_sang', '2027-01-26') \g /dev/null
 select kt_loi('quan ly xep tay qua gio toi da tuan bi chan',

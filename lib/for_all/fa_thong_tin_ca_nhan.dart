@@ -232,23 +232,28 @@ class _ProfilePageState extends State<ProfilePage> {
                     const SizedBox(height: 6),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.lock_reset,
-                          color: AppStyle.primary),
-                      title: const Text('Đổi mật khẩu',
+                      leading: Icon(Icons.lock_reset,
+                          color: email.isEmpty ? AppStyle.soft : AppStyle.primary),
+                      title: Text('Đổi mật khẩu',
                           style: TextStyle(
                               fontWeight: FontWeight.w600,
-                              color: AppStyle.ink)),
-                      subtitle: const Text(
-                          'Chỉ bạn mới đổi được mật khẩu của mình.',
-                          style: TextStyle(fontSize: 12)),
+                              color: email.isEmpty ? AppStyle.soft : AppStyle.ink)),
+                      subtitle: Text(
+                          email.isEmpty
+                              ? 'Cần thêm email trước khi đổi mật khẩu.'
+                              : 'Chỉ bạn mới đổi được mật khẩu của mình.',
+                          style: const TextStyle(fontSize: 12)),
                       trailing: const Icon(Icons.chevron_right),
-                      onTap: () => Navigator.push(
+                      // chưa có email: không mở trang đổi mật khẩu, nhắc thêm email
+                      onTap: email.isEmpty
+                          ? () => showMsg(context,
+                          'Hãy thêm email ở mục bên dưới trước khi đổi mật khẩu')
+                          : () => Navigator.push(
                         context,
                         MaterialPageRoute(
                             builder: (_) => const ChangePasswordPage()),
                       ),
-                    ),
-                    // Email để tự đặt lại mật khẩu khi quên
+                    ),                    // Email để tự đặt lại mật khẩu khi quên
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(

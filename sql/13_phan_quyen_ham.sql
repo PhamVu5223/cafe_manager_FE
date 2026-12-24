@@ -27,6 +27,8 @@ revoke all on function _gio_du_kien_tuan(integer,date) from public, anon, authen
 revoke all on function _gui_email(text,text,text) from public, anon, authenticated;
 revoke all on function _job_ap_dung_thaydoi_calam() from public, anon, authenticated;
 revoke all on function _job_xep_lich_tu_dong() from public, anon, authenticated;
+revoke all on function _job_dang_ky_lich_co_dinh() from public, anon, authenticated;
+revoke all on function _ten_thu(integer) from public, anon, authenticated;
 revoke all on function _khoa_dangnhap_con_hieu_luc(text) from public, anon, authenticated;
 revoke all on function _kiem_tra_ma(text,integer,text) from public, anon, authenticated;
 revoke all on function _ly_do_ma(text) from public, anon, authenticated;
@@ -173,6 +175,15 @@ grant execute on function nv_luong_tuan(text,text,integer) to authenticated;
 revoke all on function nv_luu_lich_tuan_sau(text,text,jsonb) from public, anon, authenticated;
 grant execute on function nv_luu_lich_tuan_sau(text,text,jsonb) to anon;
 grant execute on function nv_luu_lich_tuan_sau(text,text,jsonb) to authenticated;
+revoke all on function nv_xem_lich_co_dinh(text,text) from public, anon, authenticated;
+grant execute on function nv_xem_lich_co_dinh(text,text) to anon;
+grant execute on function nv_xem_lich_co_dinh(text,text) to authenticated;
+revoke all on function nv_luu_lich_co_dinh(text,text,jsonb) from public, anon, authenticated;
+grant execute on function nv_luu_lich_co_dinh(text,text,jsonb) to anon;
+grant execute on function nv_luu_lich_co_dinh(text,text,jsonb) to authenticated;
+revoke all on function nv_bat_lich_co_dinh(text,text,boolean) from public, anon, authenticated;
+grant execute on function nv_bat_lich_co_dinh(text,text,boolean) to anon;
+grant execute on function nv_bat_lich_co_dinh(text,text,boolean) to authenticated;
 
 revoke all on function nv_tra_loi_pass_ca(text,text,integer,boolean) from public, anon, authenticated;
 grant execute on function nv_tra_loi_pass_ca(text,text,integer,boolean) to anon;

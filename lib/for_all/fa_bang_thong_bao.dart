@@ -99,6 +99,7 @@ class _NotificationPanelState extends State<_NotificationPanel> {
         return const ShiftAssignPage();
     // nhắc đăng ký lịch (thứ Hai / thứ Tư) -> trang đăng ký của nhân viên
       case 'nhac_dang_ky_lich':
+      case 'lich_co_dinh': // hệ thống vừa tự đăng ký theo lịch cố định
         return const ShiftRegisterPage();
     // lịch đã chốt / được xếp thêm ca -> xem lịch, mở đúng tuần được nhắc tới
       case 'chot_lich':

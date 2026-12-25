@@ -134,29 +134,46 @@ class _ShiftRegisterPageState extends State<ShiftRegisterPage> {
   /// Lấy các ô đang chọn trên bảng, quy về (thứ, ca) rồi lưu làm lịch cố định.
   Future<void> _luuCoDinh() async {
     if (_coDinhBusy) return;
-    if (_draft.isEmpty) {
-      showMsg(context, 'Hãy chọn các ca trên bảng trước khi lưu lịch cố định');
+    // Chỉ lưu ca do mình ĐĂNG KÝ. Ca quản lý đã chốt thì không lấy làm lịch cố định
+    final dangKy = _locked
+        ? <String>[]
+        : _draft.where((k) => _mine[k] != 'da_chot').toList();
+    if (dangKy.isEmpty) {
+      // Không có ca đăng ký để lưu: dùng lại lịch cố định đã lưu trước đó (nếu có)
+      if (_coDinh.isNotEmpty) {
+        await _chayCoDinh(() => callRpc('nv_bat_lich_co_dinh', {'p_bat': true}),
+            'Đã bật lại lịch cố định đã lưu');
+        return;
+      }
+      showMsg(
+          context,
+          _locked
+              ? 'Lịch tuần sau đã chốt. Sang tuần mới, hãy chọn ca trên bảng rồi bật lịch cố định'
+              : 'Hãy chọn các ca trên bảng trước khi bật lịch cố định');
       return;
     }
-    final ca = _draft.map((k) {
+    final ca = dangKy.map((k) {
       final p = k.split('|');
       // weekday: 1 = thứ Hai ... 7 = Chủ nhật, khớp với cách server lưu
       return {'thu': DateTime.parse(p[0]).weekday, 'maca': p[1]};
     }).toList();
     final ok = await confirmDialog(context,
-        title: 'Lưu lịch cố định?',
-        message: 'Sáng thứ Hai hằng tuần, hệ thống sẽ tự đăng ký các ca này cho tuần '
-            'kế tiếp (nếu bạn chưa tự đăng ký). Bạn có thể tắt bất cứ lúc nào.',
-        okText: 'Lưu');
+        title: 'Bật lịch cố định?',
+        message: 'Lưu các ca bạn đăng ký trên bảng để những tuần sau khỏi phải chọn lại. '
+            'Sáng thứ Hai hằng tuần, hệ thống tự đăng ký các ca này cho tuần kế tiếp '
+            '(nếu bạn chưa tự đăng ký), quản lý vẫn chốt lịch như thường. '
+            'Bạn có thể tắt bất cứ lúc nào.',
+        okText: 'Bật');
     if (!ok || !mounted) return;
     await _chayCoDinh(() => callRpc('nv_luu_lich_co_dinh', {'p_ca': ca}),
-        'Đã lưu lịch cố định');
+        'Đã lưu và bật lịch cố định');
   }
 
-  /// Bật / tắt tự đăng ký (lịch đã lưu vẫn giữ, bật lại là dùng tiếp).
-  Future<void> _batTatCoDinh(bool bat) => _chayCoDinh(
-      () => callRpc('nv_bat_lich_co_dinh', {'p_bat': bat}),
-      bat ? 'Đã bật tự đăng ký' : 'Đã tắt, hệ thống sẽ không tự đăng ký nữa');
+  /// Công tắc: bật = lưu các ca mình đăng ký trên bảng làm lịch cố định; tắt = ngừng tự đăng ký (vẫn giữ lịch đã lưu).
+  Future<void> _batTatCoDinh(bool bat) => bat
+      ? _luuCoDinh()
+      : _chayCoDinh(() => callRpc('nv_bat_lich_co_dinh', {'p_bat': false}),
+          'Đã tắt, hệ thống sẽ không tự đăng ký nữa');
 
   /// Gọi server, tải lại lịch cố định, báo kết quả.
   Future<void> _chayCoDinh(Future<dynamic> Function() goi, String okMsg) async {
@@ -313,18 +330,17 @@ class _ShiftRegisterPageState extends State<ShiftRegisterPage> {
                         fontSize: 15,
                         color: AppStyle.ink)),
               ),
-              // Công tắc bật / tắt; chưa lưu lịch cố định thì không bật được
+              // Công tắc bật / tắt; bật là lưu luôn các ca trên bảng
               Switch(
                 value: _coDinhBat,
-                onChanged:
-                    (_coDinh.isEmpty || _coDinhBusy) ? null : _batTatCoDinh,
+                onChanged: _coDinhBusy ? null : _batTatCoDinh,
               ),
             ],
           ),
           const SizedBox(height: 4),
           Text(
             _coDinh.isEmpty
-                ? 'Chưa có. Chọn các ca trên bảng rồi bấm "Lưu làm lịch cố định" '
+                ? 'Chưa có. Chọn các ca trên bảng rồi bật công tắc '
                     'để hệ thống tự đăng ký giống vậy mỗi tuần.'
                 : '${_coDinhBat ? 'Đang bật' : 'Đã tắt'}: $_moTaCoDinh',
             style: const TextStyle(color: AppStyle.soft, fontSize: 13),
@@ -333,17 +349,10 @@ class _ShiftRegisterPageState extends State<ShiftRegisterPage> {
             const Padding(
               padding: EdgeInsets.only(top: 4),
               child: Text(
-                  'Sáng thứ Hai hệ thống tự đăng ký tuần kế tiếp nếu bạn chưa tự đăng ký.',
+                  'Sáng thứ Hai hệ thống tự đăng ký tuần kế tiếp nếu bạn chưa tự đăng ký. '
+                      'Muốn đổi lịch cố định: chọn lại ca trên bảng, tắt rồi bật lại công tắc.',
                   style: TextStyle(color: AppStyle.soft, fontSize: 12)),
             ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: _coDinhBusy ? null : _luuCoDinh,
-            icon: const Icon(Icons.save_outlined),
-            label: Text(_coDinh.isEmpty
-                ? 'Lưu làm lịch cố định'
-                : 'Cập nhật lịch cố định theo bảng'),
-          ),
         ],
       ),
     );
